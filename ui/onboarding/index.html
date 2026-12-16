@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Welcome to Nyx — Choose Your Priorities</title>
+  <style>
+    :root {
+      --bg: #ffffff; --surface: #f4f4f6; --surface-2: #fafafa; --surface-hover: #e8e8ec;
+      --border: #e4e4e7; --border-strong: #c4c4cc; --text: #09090b; --text-muted: #71717a;
+      --accent: #09090b; --accent-text: #ffffff;
+      --warn-bg: rgba(234, 88, 12, 0.12); --warn-border: rgba(234, 88, 12, 0.45); --warn-text: #c2410c;
+      --ok-text: #15803d; --ok-bg: rgba(22, 163, 74, 0.12);
+      --ease: cubic-bezier(0.22, 1, 0.36, 1); --radius-lg: 22px; --radius-pill: 9999px;
+      --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.06); --shadow-md: 0 14px 32px rgba(0, 0, 0, 0.12);
+    }
+    html[data-theme="dark"] {
+      --bg: #000000; --surface: #121215; --surface-2: #18181d; --surface-hover: #222229;
+      --border: #27272a; --border-strong: #3f3f46; --text: #ffffff; --text-muted: #a1a1aa;
+      --accent: #ffffff; --accent-text: #09090b;
+      --warn-bg: rgba(251, 146, 60, 0.14); --warn-border: rgba(251, 146, 60, 0.45); --warn-text: #fdba74;
+      --ok-text: #4ade80; --ok-bg: rgba(74, 222, 128, 0.12);
+      --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.45); --shadow-md: 0 16px 38px rgba(0, 0, 0, 0.72);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; min-height: 100dvh;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased;
+    }
+    body {
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+      padding: clamp(1.5rem, 5vh, 3.5rem) 1.25rem 4rem; text-align: center;
+    }
+    .wrap { width: 100%; max-width: 52rem; display: flex; flex-direction: column; align-items: center; gap: 1.75rem; animation: fadeLift 0.3s var(--ease); }
+    .top-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    .brand-pill { padding: 0.38rem 0.9rem; border-radius: var(--radius-pill); background: var(--surface); border: 1px solid var(--border); font-size: 0.78rem; font-weight: 800; }
+    .btn {
+      padding: 0.56rem 1.15rem; border-radius: var(--radius-pill); background: var(--surface); border: 1px solid var(--border);
+      color: var(--text); font-size: 0.82rem; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+      transition: transform 0.16s var(--ease), background-color 0.14s ease, border-color 0.14s ease;
+    }
+    .btn:hover { background: var(--surface-hover); border-color: var(--border-strong); transform: translateY(-1.5px); }
+    .btn:active { transform: scale(0.95); }
+    .btn-primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+    .btn:disabled { opacity: 0.4; pointer-events: none; }
+    header h1 { margin: 0; font-size: clamp(1.75rem, 4vw, 2.5rem); font-weight: 800; letter-spacing: -0.035em; }
+    header p { margin: 0.55rem auto 0; max-width: 34rem; color: var(--text-muted); font-size: 0.95rem; line-height: 1.5; }
+    .genre-grid { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr)); gap: 0.85rem; }
+    .genre-card {
+      position: relative; text-align: left; padding: 1.15rem 1.2rem; border-radius: var(--radius-lg);
+      background: var(--surface); border: 1.5px solid var(--border); color: var(--text); cursor: pointer;
+      display: flex; flex-direction: column; gap: 0.5rem; box-shadow: var(--shadow-sm);
+      transition: transform 0.18s var(--ease), background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .genre-card:hover { transform: translateY(-2px); background: var(--surface-hover); border-color: var(--border-strong); }
+    .genre-card.selected { border-color: var(--accent); background: var(--surface-2); box-shadow: 0 0 0 1px var(--accent), var(--shadow-md); }
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; }
+    .card-title { font-size: 1.02rem; font-weight: 800; letter-spacing: -0.02em; }
+    .check-dot { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1.5px solid var(--border-strong); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .check-dot svg { width: 0.78rem; height: 0.78rem; stroke: var(--accent-text); fill: none; stroke-width: 2.8; opacity: 0; }
+    .genre-card.selected .check-dot { background: var(--accent); border-color: var(--accent); }
+    .genre-card.selected .check-dot svg { opacity: 1; }
+    .card-desc { margin: 0; font-size: 0.84rem; color: var(--text-muted); line-height: 1.45; }
+    .tag-row { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.25rem; }
+    .mini-tag { font-size: 0.7rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: var(--radius-pill); background: var(--bg); border: 1px solid var(--border); color: var(--text-muted); }
+    .summary-panel { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; text-align: left; }
+    .summary-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
+    .summary-head h2 { margin: 0; font-size: 0.98rem; font-weight: 800; }
+    .status-chip { font-size: 0.72rem; font-weight: 700; padding: 0.22rem 0.65rem; border-radius: var(--radius-pill); background: var(--ok-bg); color: var(--ok-text); }
+    .settings-preview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0.6rem; }
+    .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.65rem 0.85rem; border-radius: 14px; background: var(--bg); border: 1px solid var(--border); font-size: 0.82rem; font-weight: 600; }
+    .toggle-switch { position: relative; display: inline-block; width: 2.6rem; height: 1.45rem; flex-shrink: 0; cursor: pointer; }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .toggle-slider { position: absolute; inset: 0; border-radius: 9999px; background: var(--border-strong); transition: background-color 0.2s var(--ease); }
+    .toggle-slider::before { content: ""; position: absolute; width: 1.05rem; height: 1.05rem; left: 0.2rem; bottom: 0.2rem; border-radius: 50%; background: var(--surface); transition: transform 0.22s var(--ease), background-color 0.2s ease; }
+    .toggle-switch input:checked + .toggle-slider { background: var(--accent); }
+    .toggle-switch input:checked + .toggle-slider::before { transform: translateX(1.15rem); background: var(--accent-text); }
+    .warn-toast {
+      position: fixed; left: 50%; bottom: 1.35rem; z-index: 80; width: min(32rem, calc(100vw - 2rem));
+      transform: translate3d(-50%, 120%, 0); opacity: 0; pointer-events: none;
+      background: var(--surface); border: 1.5px solid var(--warn-border); border-radius: 20px;
+      padding: 1rem 1.15rem; box-shadow: var(--shadow-md); display: flex; flex-direction: column; gap: 0.65rem; text-align: left;
+      transition: transform 0.26s var(--ease), opacity 0.2s ease;
+    }
+    .warn-toast.open { transform: translate3d(-50%, 0, 0); opacity: 1; pointer-events: auto; }
+    .warn-badge { align-self: flex-start; font-size: 0.72rem; font-weight: 800; padding: 0.2rem 0.6rem; border-radius: var(--radius-pill); background: var(--warn-bg); color: var(--warn-text); }
+    .warn-msg { margin: 0; font-size: 0.85rem; line-height: 1.45; color: var(--text); }
+    .warn-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+    @keyframes fadeLift { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top-row">
+      <span class="brand-pill">Nyx Setup</span>
+      <button class="btn" id="themeBtn" type="button">Dark</button>
+    </div>
+    <header>
+      <h1>What matters most to you?</h1>
+      <p>Pick one or more priorities. Nyx sets safe, matching defaults automatically—you can still adjust them later, though Nyx will warn you before weakening any protection.</p>
+    </header>
+    <section class="genre-grid" id="genreGrid"></section>
+    <section class="summary-panel">
+      <div class="summary-head">
+        <h2>Defaults Applied &amp; Guarded Settings Preview</h2>
+        <span class="status-chip" id="profileLabel">Select at least 1 priority</span>
+      </div>
+      <div class="settings-preview" id="settingsPreview"></div>
+    </section>
+    <div style="display:flex; gap:0.65rem; flex-wrap:wrap; justify-content:center;">
+      <button class="btn" id="skipBtn" type="button">Back to New Tab</button>
+      <button class="btn btn-primary" id="finishBtn" type="button" disabled>Save Setup &amp; Start Browsing</button>
+    </div>
+  </div>
+  <div class="warn-toast" id="warnToast" role="alertdialog" aria-live="assertive">
+    <span class="warn-badge">Protection Warning</span>
+    <p class="warn-msg" id="warnMsg"></p>
+    <div class="warn-actions">
+      <button class="btn" id="warnKeepSafe" type="button">Keep Protected</button>
+      <button class="btn btn-primary" id="warnProceed" type="button">Change Anyway</button>
+    </div>
+  </div>
+  <script>
+    function nyxSvg(viewBox, paths) {
+      const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      s.setAttribute("viewBox", viewBox);
+      for (const d of paths) {
+        const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        p.setAttribute("d", d);
+        s.appendChild(p);
+      }
+      return s;
+    }
+    function nyxClear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
+
+    const root = document.documentElement;
+    const store = {
+      get: (k, d) => { try { return JSON.parse(localStorage.getItem("nyx_" + k)) ?? d; } catch { return d; } },
+      set: (k, v) => localStorage.setItem("nyx_" + k, JSON.stringify(v))
+    };
+
+    let theme = store.get("theme", "dark");
+    root.dataset.theme = theme;
+    const themeBtn = document.getElementById("themeBtn");
+    themeBtn.textContent = theme === "dark" ? "Dark" : "Light";
+    themeBtn.onclick = () => {
+      theme = theme === "dark" ? "light" : "dark";
+      root.dataset.theme = theme; store.set("theme", theme);
+      themeBtn.textContent = theme === "dark" ? "Dark" : "Light";
+    };
+
+    const PRIORITIES = [
+      { id: "security", title: "Maximum Security", desc: "Blocks hackers and risky browser features. Disables add-ons, streaming DRM, and unsafe page scripts by default.", tags: ["Extensions Off", "DRM Off", "Strict Isolation"] },
+      { id: "anonymity", title: "True Anonymity", desc: "Helps you blend in with other users so sites cannot identify your device or real location.", tags: ["Tor Incognito", "Uniform Window", "Anti-Fingerprint"] },
+      { id: "sovereignty", title: "Zero-Cloud Control", desc: "Nothing goes to Big Tech. Keeps your search, translation, passwords, and sync self-hosted or local.", tags: ["SearXNG", "LibreTranslate", ".kdbx Vault"] },
+      { id: "comfort", title: "Daily Comfort", desc: "Smooth everyday browsing with adblocking, video playlists, web apps, and media playback ready.", tags: ["adblock-rust", "MP4 Playlist", "No Search AI"] },
+      { id: "lowend", title: "Older / Low-End Device", desc: "Turns off heavy blurs and animations so older phones and laptops stay fast and responsive.", tags: ["Reduced Motion", "No Blur", "Light Memory"] }
+    ];
+
+    const SETTINGS_META = [
+      { key: "allowLocalExtensions", label: "Allow Local Extensions (.crx / .zip)", safeWhen: { security: false, anonymity: false }, warn: "Turning on extensions expands your browser's attack surface and makes your browser fingerprint easier to spot. Proceed anyway?" },
+      { key: "enableWidevineDRM", label: "Enable Streaming DRM (Widevine)", safeWhen: { security: false, sovereignty: false }, warn: "Widevine uses proprietary closed-source code and can uniquely identify your device. Enable anyway?" },
+      { key: "disableJitUntrusted", label: "Block Fast JS (JIT) on Untrusted Sites", safeWhen: { security: true }, warn: "Re-enabling JIT speeds up heavy web apps, but removes a major defense against browser memory exploits. Disable this protection?" },
+      { key: "torInIncognito", label: "Auto-Route Incognito via Tor (arti)", safeWhen: { anonymity: true }, warn: "Turning off Tor routing in Incognito lets websites and your ISP see your real IP address in Incognito Mode. Continue?" },
+      { key: "uniformLetterboxing", label: "Standardize Screen Size (Letterboxing)", safeWhen: { anonymity: true }, warn: "Disabling window standardization reveals your exact screen resolution, making you stand out from other Nyx users. Continue?" },
+      { key: "blockSearchAI", label: "Block AI Slop in Search Results", safeWhen: {}, warn: "Turning this off allows AI-generated summaries and known AI content farms back into your search results. Proceed?" },
+      { key: "lowEndMode", label: "Low-End Animation Mode", safeWhen: { lowend: true }, warn: "Re-enabling heavy animations and glass blurs may slow down older devices. Continue?" }
+    ];
+
+    let selected = new Set(store.get("priorities", ["sovereignty", "comfort"]));
+    let currentSettings = {};
+
+    function computeDefaults() {
+      const s = { allowLocalExtensions: false, enableWidevineDRM: false, disableJitUntrusted: false, torInIncognito: false, uniformLetterboxing: false, blockSearchAI: true, lowEndMode: false };
+      if (selected.has("comfort")) { s.allowLocalExtensions = true; s.enableWidevineDRM = true; }
+      if (selected.has("lowend")) s.lowEndMode = true;
+      if (selected.has("anonymity")) { s.torInIncognito = true; s.uniformLetterboxing = true; s.allowLocalExtensions = false; }
+      if (selected.has("sovereignty")) s.enableWidevineDRM = false;
+      if (selected.has("security")) { s.allowLocalExtensions = false; s.enableWidevineDRM = false; s.disableJitUntrusted = true; }
+      return s;
+    }
+
+    currentSettings = computeDefaults();
+    const genreGrid = document.getElementById("genreGrid"), previewEl = document.getElementById("settingsPreview");
+    const profileLabel = document.getElementById("profileLabel"), finishBtn = document.getElementById("finishBtn");
+
+    function renderCards() {
+      nyxClear(genreGrid);
+      PRIORITIES.forEach(p => {
+        const card = document.createElement("button"); card.type = "button";
+        card.className = "genre-card" + (selected.has(p.id) ? " selected" : "");
+        const ct = document.createElement("div"); ct.className = "card-top";
+        const cti = document.createElement("span"); cti.className = "card-title"; cti.textContent = p.title;
+        const dot = document.createElement("span"); dot.className = "check-dot"; dot.appendChild(nyxSvg("0 0 24 24", ["M20 6L9 17l-5-5"]));
+        ct.append(cti, dot);
+        const cd = document.createElement("p"); cd.className = "card-desc"; cd.textContent = p.desc;
+        const tr = document.createElement("div"); tr.className = "tag-row";
+        for (const t of p.tags) { const mt = document.createElement("span"); mt.className = "mini-tag"; mt.textContent = t; tr.appendChild(mt); }
+        card.append(ct, cd, tr);
+        card.onclick = () => {
+          if (selected.has(p.id)) selected.delete(p.id); else selected.add(p.id);
+          currentSettings = computeDefaults(); renderCards(); renderSettings();
+        };
+        genreGrid.appendChild(card);
+      });
+    }
+
+    const warnToast = document.getElementById("warnToast"), warnMsg = document.getElementById("warnMsg");
+    let pendingChange = null;
+    function needsWarning(meta, nextVal) {
+      for (const [prio, safeVal] of Object.entries(meta.safeWhen)) if (selected.has(prio) && nextVal !== safeVal) return true;
+      return meta.key === "blockSearchAI" && nextVal === false;
+    }
+
+    function renderSettings() {
+      const count = selected.size;
+      finishBtn.disabled = count === 0;
+      profileLabel.textContent = count ? `${count} priorit${count === 1 ? "y" : "ies"} active` : "Select at least 1 priority";
+      nyxClear(previewEl);
+      SETTINGS_META.forEach(meta => {
+        const row = document.createElement("div"); row.className = "setting-row";
+        const span = document.createElement("span"); span.textContent = meta.label;
+        const label = document.createElement("label"); label.className = "toggle-switch";
+        const input = document.createElement("input"); input.type = "checkbox"; input.checked = !!currentSettings[meta.key];
+        input.onchange = () => {
+          const nextVal = input.checked;
+          if (needsWarning(meta, nextVal)) {
+            input.checked = !nextVal; pendingChange = { key: meta.key, nextVal, input };
+            warnMsg.textContent = meta.warn; warnToast.classList.add("open");
+          } else currentSettings[meta.key] = nextVal;
+        };
+        const slider = document.createElement("span"); slider.className = "toggle-slider";
+        label.append(input, slider); row.append(span, label); previewEl.appendChild(row);
+      });
+    }
+
+    document.getElementById("warnKeepSafe").onclick = () => { pendingChange = null; warnToast.classList.remove("open"); };
+    document.getElementById("warnProceed").onclick = () => {
+      if (pendingChange) { currentSettings[pendingChange.key] = pendingChange.nextVal; pendingChange.input.checked = pendingChange.nextVal; pendingChange = null; }
+      warnToast.classList.remove("open");
+    };
+    document.getElementById("skipBtn").onclick = () => { store.set("setupDone", true); window.location.href = "../newtab/index.html"; };
+    finishBtn.onclick = () => {
+      store.set("setupDone", true); store.set("priorities", [...selected]);
+      store.set("profileDefaults", currentSettings); store.set("lowEnd", !!currentSettings.lowEndMode);
+      window.location.href = "../newtab/index.html";
+    };
+    renderCards(); renderSettings();
+  </script>
+</body>
+</html>
