@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nyx Private Mode</title>
+  <style>
+    :root {
+      --bg: #0b0614;
+      --surface: #150d24;
+      --border: #331f57;
+      --text: #faf5ff;
+      --text-muted: #c4b5fd;
+      --purple: #a855f7;
+      --purple-soft: rgba(168, 85, 247, 0.14);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100dvh; display: flex; align-items: center; justify-content: center;
+      padding: clamp(1rem, 3.5vw, 2rem) 1.25rem; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .card {
+      max-width: 44rem; width: 100%; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 24px; padding: clamp(1.2rem, 3vw, 2rem);
+      display: flex; flex-direction: column; gap: 1.25rem;
+    }
+    .pill {
+      align-self: flex-start; padding: 0.3rem 0.85rem; border-radius: 9999px;
+      background: var(--purple-soft); border: 1px solid var(--purple);
+      color: #e9d5ff; font-size: 0.78rem; font-weight: 700;
+    }
+    h1 { margin: 0; font-size: clamp(1.35rem, 3.5vw, 1.75rem); letter-spacing: -0.03em; }
+    .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
+    .box {
+      background: rgba(0, 0, 0, 0.28); border: 1px solid var(--border);
+      border-radius: 16px; padding: 1rem; font-size: 0.88rem; line-height: 1.5;
+    }
+    .box h3 { margin: 0 0 0.5rem; font-size: 0.92rem; color: #e9d5ff; }
+    ul { margin: 0; padding-left: 1.15rem; color: var(--text-muted); }
+    .vpn-box {
+      background: var(--purple-soft); border: 1px solid var(--purple);
+      border-radius: 16px; padding: 1rem 1.15rem; font-size: 0.88rem; line-height: 1.5;
+    }
+    .vpn-box strong { color: #ffffff; }
+  </style>
+</head>
+<body>
+  <section class="card">
+    <span class="pill">Nyx Private Mode</span>
+    <h1>You’ve entered Private Mode</h1>
+    <div class="cols">
+      <div class="box">
+        <h3>What Nyx clears automatically</h3>
+        <ul>
+          <li>Browsing history, search inputs, and open tabs on exit</li>
+          <li>Cookies, site storage, cache, and form data</li>
+          <li>Temporary permissions granted during this session</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>How to use Private Mode properly</h3>
+        <ul>
+          <li>Do <strong>not</strong> log into personal accounts if you want anonymity from websites</li>
+          <li>Your ISP can still see your internet traffic and IP address.</li>
+          <li>Downloaded files and bookmarks you save manually remain on your device</li>
+        </ul>
+      </div>
+    </div>
+    <div class="vpn-box">
+      <strong>Network-level privacy recommendation:</strong> Private Mode only protects data stored on your device. For hiding your IP address and network traffic, enable built-in Tor mode or use a trusted privacy network — for example: <strong>Nym</strong>, <strong>IVPN</strong>, or <strong>Tor</strong>.
+    </div>
+  </section>
+</body>
+</html>
