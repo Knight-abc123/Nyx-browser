@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Nyx Incognito</title>
   <style>
     :root {
@@ -13,37 +13,47 @@
       --text-muted: #c4b5fd;
       --purple: #a855f7;
       --purple-soft: rgba(168, 85, 247, 0.14);
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0; min-height: 100dvh; display: flex; align-items: center; justify-content: center;
-      padding: clamp(1rem, 3.5vw, 2rem) 1.25rem; background: var(--bg); color: var(--text);
+      padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1.25rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+      background: var(--bg); color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
       -webkit-font-smoothing: antialiased;
     }
+    @media (max-height: 540px) {
+      body { align-items: flex-start; }
+    }
     .card {
       max-width: 44rem; width: 100%; background: var(--surface);
-      border: 1px solid var(--border); border-radius: 24px; padding: clamp(1.2rem, 3vw, 2rem);
-      display: flex; flex-direction: column; gap: 1.25rem;
+      border: 1px solid var(--border); border-radius: clamp(18px, 3vw, 24px);
+      padding: clamp(1rem, 3vw, 2rem);
+      display: flex; flex-direction: column; gap: clamp(0.85rem, 2.5vw, 1.25rem);
+      animation: fadeLift 0.28s var(--ease);
     }
     .pill {
       align-self: flex-start; padding: 0.3rem 0.85rem; border-radius: 9999px;
       background: var(--purple-soft); border: 1px solid var(--purple);
       color: #e9d5ff; font-size: 0.78rem; font-weight: 700;
     }
-    h1 { margin: 0; font-size: clamp(1.35rem, 3.5vw, 1.75rem); letter-spacing: -0.03em; }
-    .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
+    h1 { margin: 0; font-size: clamp(1.25rem, 3.5vw, 1.75rem); letter-spacing: -0.03em; }
+    .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0.85rem; }
     .box {
       background: rgba(0, 0, 0, 0.28); border: 1px solid var(--border);
-      border-radius: 16px; padding: 1rem; font-size: 0.88rem; line-height: 1.5;
+      border-radius: 16px; padding: clamp(0.85rem, 2.5vw, 1rem); font-size: clamp(0.82rem, 2vw, 0.88rem); line-height: 1.5;
     }
     .box h3 { margin: 0 0 0.5rem; font-size: 0.92rem; color: #e9d5ff; }
     ul { margin: 0; padding-left: 1.15rem; color: var(--text-muted); }
     .vpn-box {
       background: var(--purple-soft); border: 1px solid var(--purple);
-      border-radius: 16px; padding: 1rem 1.15rem; font-size: 0.88rem; line-height: 1.5;
+      border-radius: 16px; padding: clamp(0.85rem, 2.5vw, 1rem) 1.1rem;
+      font-size: clamp(0.82rem, 2vw, 0.88rem); line-height: 1.5;
     }
     .vpn-box strong { color: #ffffff; }
+    @keyframes fadeLift { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; } }
   </style>
 </head>
 <body>
