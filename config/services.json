@@ -1,0 +1,13 @@
+{
+  "search": {
+    "name": "SearXNG",
+    "base_url": "https://search.faresfares.org",
+    "search_url": "https://search.faresfares.org/search?q={searchTerms}"
+  },
+  "translate": {
+    "engine": "libretranslate",
+    "base_url": "https://translate.faresfares.org",
+    "requires_api_key": false
+  },
+  "style_reference": "https://challenge.faresfares.org"
+}

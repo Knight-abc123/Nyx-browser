@@ -1,0 +1,8 @@
+upstream/
+build/
+rust/*/target/
+rust/arti_out/
+*.AppImage
+*.tar.xz
+*.apk
+__pycache__/
