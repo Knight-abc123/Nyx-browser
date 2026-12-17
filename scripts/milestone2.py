@@ -1029,7 +1029,6 @@ if ppl_html.exists():
     pt = pt.replace("this.shouldShowSyncAccountControl_()", "false")
     pt = pt.replace('?hidden="${this.shouldHideSyncSetupLinkRow_()}"', "hidden")
     pt = pt.replace('?hidden="${!this.shouldHideSyncSetupLinkRow_()}"', "hidden")
-    pt = pt.replace('id="google-services"', 'id="google-services" hidden')
     pt = pt.replace('?hidden="${!this.shouldShowGoogleAccount_}"', "hidden")
     pt = pt.replace("hidden hidden", "hidden")
     ppl_html.write_text(pt, encoding="utf-8")
