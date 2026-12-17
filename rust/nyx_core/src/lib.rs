@@ -3,6 +3,7 @@ use adblock::lists::{FilterSet, ParseOptions};
 use adblock::request::Request;
 use keepass::db::GroupRef;
 use keepass::{Database, DatabaseKey};
+use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ffi::{CStr, CString};
@@ -14,7 +15,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Mutex, Once, RwLock};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use url::Url;
 
 static INIT_ONCE: Once = Once::new();
@@ -110,6 +111,10 @@ fn adblock_dir() -> PathBuf {
     config_dir().join("adblock")
 }
 
+fn playlist_dir() -> PathBuf {
+    config_dir().join("playlist")
+}
+
 fn default_flag(name: &str) -> bool {
     match name {
         "adblock_enabled" => true,
@@ -133,12 +138,15 @@ fn get_flag_internal(name: &str) -> bool {
     default_flag(name)
 }
 
-fn ureq_download_text(url: &str, dst: &Path) -> bool {
-    let agent = ureq::Agent::config_builder()
+fn ureq_agent() -> ureq::Agent {
+    ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(20)))
         .build()
-        .new_agent();
-    let Ok(resp) = agent.get(url).header("User-Agent", "Nyx-Browser/1.0").call() else {
+        .new_agent()
+}
+
+fn ureq_download_text(url: &str, dst: &Path) -> bool {
+    let Ok(resp) = ureq_agent().get(url).header("User-Agent", "Nyx-Browser/1.0").call() else {
         return false;
     };
     let mut body = String::new();
@@ -576,4 +584,170 @@ pub extern "C" fn nyx_kdbx_list_entries(key_ptr: *const c_char) -> *mut c_char {
         CString::new(json).map(|c| c.into_raw()).unwrap_or(std::ptr::null_mut())
     }))
     .unwrap_or(std::ptr::null_mut())
+}
+
+#[derive(Serialize)]
+struct TranslateReq<'a> {
+    q: &'a str,
+    source: &'a str,
+    target: &'a str,
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_translate_text(
+    server_ptr: *const c_char,
+    text_ptr: *const c_char,
+    source_ptr: *const c_char,
+    target_ptr: *const c_char,
+) -> *mut c_char {
+    catch_unwind(AssertUnwindSafe(|| {
+        if text_ptr.is_null() || target_ptr.is_null() {
+            return std::ptr::null_mut();
+        }
+        let server = if server_ptr.is_null() {
+            "https://translate.faresfares.org".to_string()
+        } else {
+            unsafe { CStr::from_ptr(server_ptr) }.to_string_lossy().trim_end_matches('/').to_string()
+        };
+        let text = unsafe { CStr::from_ptr(text_ptr) }.to_string_lossy();
+        let src = if source_ptr.is_null() { "auto".to_string() } else { unsafe { CStr::from_ptr(source_ptr) }.to_string_lossy().into_owned() };
+        let tgt = unsafe { CStr::from_ptr(target_ptr) }.to_string_lossy();
+
+        let payload = serde_json::to_string(&TranslateReq {
+            q: text.as_ref(),
+            source: &src,
+            target: tgt.as_ref(),
+        }).unwrap_or_default();
+
+        let endpoint = format!("{server}/translate");
+        let Ok(resp) = ureq_agent()
+            .post(&endpoint)
+            .header("Content-Type", "application/json")
+            .send(payload.as_bytes())
+        else {
+            return std::ptr::null_mut();
+        };
+        let mut body = String::new();
+        if resp.into_body().into_reader().take(2 * 1024 * 1024).read_to_string(&mut body).is_err() {
+            return std::ptr::null_mut();
+        }
+        CString::new(body).map(|c| c.into_raw()).unwrap_or(std::ptr::null_mut())
+    }))
+    .unwrap_or(std::ptr::null_mut())
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+struct PlaylistItem {
+    id: String,
+    title: String,
+    source_url: String,
+    file_path: String,
+    created_at: u64,
+}
+
+fn playlist_index_path() -> PathBuf {
+    let dir = playlist_dir();
+    ensure_private_dir(&dir);
+    dir.join("playlist.json")
+}
+
+fn read_playlist() -> Vec<PlaylistItem> {
+    let p = playlist_index_path();
+    fs::read_to_string(&p)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+fn write_playlist(items: &[PlaylistItem]) {
+    let p = playlist_index_path();
+    if let Ok(json) = serde_json::to_string_pretty(items) {
+        let _ = fs::write(&p, json);
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_playlist_save(url_ptr: *const c_char, title_ptr: *const c_char) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if url_ptr.is_null() {
+            return 0;
+        }
+        let url = unsafe { CStr::from_ptr(url_ptr) }.to_string_lossy().into_owned();
+        if !url.starts_with("http://") && !url.starts_with("https://") {
+            return 0;
+        }
+        let title = if title_ptr.is_null() {
+            "Saved Video".to_string()
+        } else {
+            unsafe { CStr::from_ptr(title_ptr) }.to_string_lossy().into_owned()
+        };
+
+        let ts = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
+        let id = format!("nyx_{ts}");
+        let dir = playlist_dir();
+        ensure_private_dir(&dir);
+        let out_mp4 = dir.join(format!("{id}.mp4"));
+
+        std::thread::spawn(move || {
+            let status = Command::new("ffmpeg")
+                .args(["-y", "-loglevel", "error", "-i", &url, "-c", "copy", "-movflags", "+faststart"])
+                .arg(&out_mp4)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+
+            if status.map(|s| s.success()).unwrap_or(false) && out_mp4.exists() {
+                let mut items = read_playlist();
+                items.insert(0, PlaylistItem {
+                    id,
+                    title,
+                    source_url: url,
+                    file_path: out_mp4.to_string_lossy().into_owned(),
+                    created_at: ts,
+                });
+                write_playlist(&items);
+            }
+        });
+        1
+    }))
+    .unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_playlist_list() -> *mut c_char {
+    catch_unwind(AssertUnwindSafe(|| {
+        let items = read_playlist();
+        let json = serde_json::to_string(&items).unwrap_or_else(|_| "[]".to_string());
+        CString::new(json).map(|c| c.into_raw()).unwrap_or(std::ptr::null_mut())
+    }))
+    .unwrap_or(std::ptr::null_mut())
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_playlist_delete(id_ptr: *const c_char) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if id_ptr.is_null() {
+            return 0;
+        }
+        let id = unsafe { CStr::from_ptr(id_ptr) }.to_string_lossy();
+        let mut items = read_playlist();
+        let mut removed = false;
+        items.retain(|it| {
+            if it.id == id.as_ref() {
+                let _ = fs::remove_file(&it.file_path);
+                removed = true;
+                false
+            } else {
+                true
+            }
+        });
+        if removed {
+            write_playlist(&items);
+            1
+        } else {
+            0
+        }
+    }))
+    .unwrap_or(0)
 }

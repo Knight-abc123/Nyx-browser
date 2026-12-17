@@ -141,6 +141,22 @@ if settings_icons.exists():
 
 icon_dark = NYX_DIR / "ui/icon/dark"
 theme_base = SRC / "chrome/app/theme"
+for tsz in (16, 32):
+    ss = max(tsz * 4, 128)
+    s = ss / 512.0
+    im = Image.new("RGBA", (ss, ss), (0, 0, 0, 0))
+    dr = ImageDraw.Draw(im)
+    dr.rounded_rectangle([1*s, 1*s, 511*s, 511*s], radius=114*s, fill=(9, 9, 11, 255))
+    sw = max(1, round((20.0 if tsz <= 24 else 12.0) * s))
+    for rx, ry, rw, rh, rr in [
+        (81.25,81.25,47.04,101.63,6.0),(149.28,79.93,3.93,104.26,1.31),(174.20,81.25,163.60,36.71,6.0),
+        (360.10,81.25,70.65,120.81,6.0),(174.20,138.79,163.60,63.27,6.0),(81.25,205.18,70.65,120.81,6.0),
+        (174.20,224.36,97.20,101.63,6.0),(293.71,224.36,137.04,5.73,1.91),(293.71,250.92,137.04,179.83,6.0),
+        (81.25,348.30,89.83,82.45,6.0),(193.38,348.30,78.02,82.45,6.0),
+    ]:
+        dr.rounded_rectangle([rx*s, ry*s, (rx+rw)*s, (ry+rh)*s], radius=max(1, rr*s), outline=(255, 255, 255, 255), width=sw)
+    im.resize((tsz, tsz), Image.Resampling.LANCZOS).save(icon_dark / f"product_logo_{tsz}.png")
+
 for sz in (16, 24, 48, 64, 128, 256):
     src_p = icon_dark / f"product_logo_{sz}.png"
     for dst in [theme_base / f"chromium/product_logo_{sz}.png", theme_base / f"chromium/linux/product_logo_{sz}.png"]:
@@ -160,6 +176,32 @@ for src_f, dst_f in [
     if src_f.exists() and dst_f.exists():
         shutil.copy2(src_f, dst_f)
 
+for rel_inc in [
+    "chrome/app/vector_icons/incognito.icon",
+    "chrome/app/vector_icons/incognito_circle_filled.icon",
+    "chrome/app/vector_icons/incognito_old.icon",
+    "chrome/app/vector_icons/incognito_refresh_menu_old.icon",
+]:
+    ip = SRC / rel_inc
+    if ip.exists():
+        m_dim = re.search(r"CANVAS_DIMENSIONS,\s*(\d+)", ip.read_text(encoding="utf-8"))
+        dim = int(m_dim.group(1)) if m_dim else 16
+        sc = dim / 16.0
+        ip.write_text(
+            f"// Copyright 2026 Nyx Browser Contributors. GPL-2.0-only.\n"
+            f"CANVAS_DIMENSIONS, {dim},\nFILL_RULE_NONZERO,\n"
+            f"MOVE_TO, {8.0*sc:.2f}f, {2.5*sc:.2f}f,\nLINE_TO, {13.5*sc:.2f}f, {5.0*sc:.2f}f,\nLINE_TO, {13.5*sc:.2f}f, {9.5*sc:.2f}f,\n"
+            f"CUBIC_TO, {13.5*sc:.2f}f, {12.5*sc:.2f}f, {10.5*sc:.2f}f, {14.5*sc:.2f}f, {8.0*sc:.2f}f, {15.0*sc:.2f}f,\n"
+            f"CUBIC_TO, {5.5*sc:.2f}f, {14.5*sc:.2f}f, {2.5*sc:.2f}f, {12.5*sc:.2f}f, {2.5*sc:.2f}f, {9.5*sc:.2f}f,\n"
+            f"LINE_TO, {2.5*sc:.2f}f, {5.0*sc:.2f}f,\nCLOSE,\n"
+            f"MOVE_TO, {4.0*sc:.2f}f, {6.0*sc:.2f}f,\nLINE_TO, {4.0*sc:.2f}f, {9.5*sc:.2f}f,\n"
+            f"CUBIC_TO, {4.0*sc:.2f}f, {11.7*sc:.2f}f, {6.2*sc:.2f}f, {13.2*sc:.2f}f, {8.0*sc:.2f}f, {13.6*sc:.2f}f,\n"
+            f"CUBIC_TO, {9.8*sc:.2f}f, {13.2*sc:.2f}f, {12.0*sc:.2f}f, {11.7*sc:.2f}f, {12.0*sc:.2f}f, {9.5*sc:.2f}f,\n"
+            f"LINE_TO, {12.0*sc:.2f}f, {6.0*sc:.2f}f,\nLINE_TO, {8.0*sc:.2f}f, {4.2*sc:.2f}f,\nCLOSE,\n",
+            encoding="utf-8",
+        )
+
+
 # Pure transparent alpha-mask Gear & Home favicons (crisp black in Light mode, white in Dark mode)
 fav_dir = NYX_DIR / "ui/icon/favicon"
 for dpi, sz in [("default_100_percent", 16), ("default_200_percent", 32)]:
@@ -176,7 +218,7 @@ for dpi, sz in [("default_100_percent", 16), ("default_200_percent", 32)]:
 ntp_ui = SRC / "chrome/browser/ui/webui/ntp/new_tab_ui.cc"
 if ntp_ui.exists():
     nt = ntp_ui.read_text(encoding="utf-8")
-    nt = nt.replace("web_ui->OverrideTitle(l10n_util::GetStringUTF16(title_resource_id));", 'web_ui->OverrideTitle(u"Nyx");')
+    nt = nt.replace("web_ui->OverrideTitle(l10n_util::GetStringUTF16(title_resource_id));", '(void)title_resource_id;\n  web_ui->OverrideTitle(u"Nyx");')
     ntp_ui.write_text(nt, encoding="utf-8")
 
 # ==============================================================================
@@ -1255,8 +1297,26 @@ utxt = utxt.replace(
 ntp_ui_cc.write_text(utxt, encoding="utf-8")
 
 # Bundle Nyx Incognito page
+purple_shield_svg = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
+    '<rect width="24" height="24" rx="6" fill="#150d24"/>'
+    '<path d="M12 3L18 5.5V11C18 15.5 15.5 19.5 12 21C8.5 19.5 6 15.5 6 11V5.5L12 3Z" fill="none" stroke="#a855f7" stroke-width="2"/>'
+    '</svg>'
+)
+purple_uri = "data:image/svg+xml," + urllib.parse.quote(purple_shield_svg)
 incog_src = (NYX_DIR / "ui/newtab/incognito.html").read_text(encoding="utf-8")
 incog_src = incog_src.replace('<html lang="en">', '<html dir="$i18n{textdirection}" lang="$i18n{language}">').replace('<title>Nyx Incognito</title>', '<title>$i18n{title}</title>')
+incog_src = incog_src.replace("<head>", f'<head>\n  <link rel="icon" type="image/svg+xml" href="{purple_uri}" />', 1)
+incog_src = re.sub(
+    r"body\s*\{[^}]*\}",
+    "body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: clamp(1rem, 3.5vw, 2.5rem); box-sizing: border-box; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, \"Inter\", \"Segoe UI\", Roboto, sans-serif; }",
+    incog_src, count=1,
+)
+incog_src = re.sub(
+    r"\.card\s*\{[^}]*\}",
+    ".card { max-width: 44rem; width: 100%; margin: auto; box-sizing: border-box; background: var(--surface); border: 1px solid var(--border); border-radius: clamp(18px, 3vw, 24px); padding: clamp(1.1rem, 3vw, 2rem); display: flex; flex-direction: column; gap: 1.15rem; }",
+    incog_src, count=1,
+)
 (SRC / "chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.html").write_text(incog_src, encoding="utf-8")
 
 print("✅ Milestone 2 applied cleanly from pristine baseline!")
