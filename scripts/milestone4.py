@@ -76,7 +76,7 @@ if pg_sb.exists():
     pst = pg_sb.read_text(encoding="utf-8")
     pst = re.sub(
         r"PrefService\.getInstance\(\)\s*\.getPref<number>\(\s*'generated\.safe_browsing'\s*\)\s*\.value",
-        "0",
+        "(0 as unknown as SafeBrowsingSetting)",
         pst,
     )
     pg_sb.write_text(pst, encoding="utf-8")
