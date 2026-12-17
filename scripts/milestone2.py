@@ -1027,9 +1027,11 @@ ppl_html = SRC / "chrome/browser/resources/settings/people_page/people_page.html
 if ppl_html.exists():
     pt = ppl_html.read_text(encoding="utf-8")
     pt = pt.replace("this.shouldShowSyncAccountControl_()", "false")
-    pt = pt.replace("this.shouldHideSyncSetupLinkRow_()", "true")
+    pt = pt.replace('?hidden="${this.shouldHideSyncSetupLinkRow_()}"', "hidden")
+    pt = pt.replace('?hidden="${!this.shouldHideSyncSetupLinkRow_()}"', "hidden")
     pt = pt.replace('id="google-services"', 'id="google-services" hidden')
-    pt = pt.replace("this.shouldShowGoogleAccount_", "false")
+    pt = pt.replace('?hidden="${!this.shouldShowGoogleAccount_}"', "hidden")
+    pt = pt.replace("hidden hidden", "hidden")
     ppl_html.write_text(pt, encoding="utf-8")
 
 for af_rel in ["chrome/browser/resources/settings/autofill_page/autofill_page.html.ts", "chrome/browser/resources/settings/autofill_page/autofill_page_v2.html.ts"]:
@@ -1179,15 +1181,7 @@ nt_body = nt_body.replace('<a class="btn" href="../onboarding/index.html">Run Se
 
 home_svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><style>path{fill:#09090b}@media(prefers-color-scheme:dark){path{fill:#fafafa}}</style><path d="M12 3.5L3 11.2H5.5V20H10V14.2H14V20H18.5V11.2H21L12 3.5Z"/></svg>'
 
-combined_html = f"""<!DOCTYPE html>
-<html lang="en" data-theme="dark">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,{urllib.parse.quote(home_svg)}" />
-  <title>Nyx</title>
-  <style>
-{nt_css}
+combined_css = f"""{nt_css}
 
 #nyxOnboardingRoot {{
   position: fixed; inset: 0; z-index: 120; overflow-y: auto;
@@ -1199,7 +1193,17 @@ combined_html = f"""<!DOCTYPE html>
 html[data-onboarding="1"] #nyxOnboardingRoot {{ display: flex; }}
 html[data-onboarding="1"] #nyxHomeRoot {{ display: none !important; }}
 {onb_css_scoped}
-  </style>
+"""
+(ntp_res / "nyx_newtab.css").write_text(combined_css, encoding="utf-8")
+
+combined_html = f"""<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,{urllib.parse.quote(home_svg)}" />
+  <link rel="stylesheet" href="nyx_newtab.css" />
+  <title>Nyx</title>
 </head>
 <body>
   <div id="nyxOnboardingRoot">
@@ -1234,6 +1238,7 @@ generate_grd("nyx_grdp") {
   grd_prefix = "new_tab_page"
   out_grd = "$target_gen_dir/nyx_resources.grdp"
   input_files = [
+    "nyx_newtab.css",
     "nyx_newtab.js",
   ]
   input_files_base_dir = rebase_path(".", "//")
