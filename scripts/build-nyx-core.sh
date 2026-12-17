@@ -4,16 +4,15 @@ set -euo pipefail
 NYX_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export PATH="$HOME/.cargo/bin:$PATH"
 
-echo "=== [1/3] Building libnyx_core.so ==="
+echo "=== [1/3] Building nyx_arti_proxy (arti-client 0.49 Tor + Circuit/Country Control) ==="
+cd "$NYX_DIR/rust/nyx_arti_proxy"
+cargo build --release
+
+echo "=== [2/3] Building libnyx_core.so ==="
 cd "$NYX_DIR/rust/nyx_core"
 cargo build --release
 
-echo "=== [2/3] Ensuring official Rust Tor binary (arti 2.9.0) ==="
-if [ ! -x "$NYX_DIR/rust/arti_out/bin/arti" ]; then
-  cargo install arti --version 2.9.0 --locked --root "$NYX_DIR/rust/arti_out"
-fi
-
-echo "=== [3/3] Pre-seeding Adblock lists (0700) ==="
+echo "=== [3/3] Pre-seeding Adblock filter lists (0700) ==="
 ADBLOCK_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/nyx-browser/adblock"
 mkdir -p "$ADBLOCK_DIR"
 chmod 700 "${XDG_CONFIG_HOME:-$HOME/.config}/nyx-browser" "$ADBLOCK_DIR"
@@ -25,4 +24,4 @@ if [ ! -f "$ADBLOCK_DIR/easylist.txt" ]; then
   date +%s > "$ADBLOCK_DIR/.last_update"
 fi
 
-ls -lh "$NYX_DIR/rust/nyx_core/target/release/libnyx_core.so" "$NYX_DIR/rust/arti_out/bin/arti"
+ls -lh "$NYX_DIR/rust/nyx_core/target/release/libnyx_core.so" "$NYX_DIR/rust/nyx_arti_proxy/target/release/nyx_arti_proxy"
