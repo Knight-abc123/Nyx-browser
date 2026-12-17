@@ -2,8 +2,8 @@
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Nyx</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>New Tab — Nyx</title>
   <style>
     :root {
       --bg: #ffffff;
@@ -16,96 +16,68 @@
       --text-muted: #71717a;
       --accent: #09090b;
       --accent-text: #ffffff;
-      --focus-ring: rgba(9, 9, 11, 0.12);
+      --focus-ring: rgba(9, 9, 11, 0.1);
       --ease: cubic-bezier(0.22, 1, 0.36, 1);
       --radius-lg: 20px;
       --radius-pill: 9999px;
       --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.06);
-      --shadow-md: 0 12px 28px rgba(0, 0, 0, 0.14);
+      --shadow-md: 0 12px 28px rgba(0, 0, 0, 0.12);
     }
     html[data-theme="dark"] {
       --bg: #000000;
       --surface: #121215;
-      --surface-2: #18181d;
+      --surface-2: #1a1a1f;
       --surface-hover: #222229;
       --border: #27272a;
       --border-strong: #3f3f46;
       --text: #ffffff;
       --text-muted: #a1a1aa;
-      --accent: #ffffff;
+      --accent: #e4e4e7;
       --accent-text: #09090b;
-      --focus-ring: rgba(255, 255, 255, 0.16);
+      --focus-ring: rgba(255, 255, 255, 0.14);
       --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.4);
-      --shadow-md: 0 14px 34px rgba(0, 0, 0, 0.7);
+      --shadow-md: 0 14px 32px rgba(0, 0, 0, 0.65);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    button, a, input, label { touch-action: manipulation; }
     html, body {
       margin: 0; min-height: 100dvh;
       font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-      background-color: var(--bg); background-size: cover; background-position: center;
-      color: var(--text); -webkit-font-smoothing: antialiased;
+      background-color: var(--bg);
+      background-size: cover;
+      background-position: center;
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
     }
     body {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      text-align: center;
-      padding: max(3.6rem, env(safe-area-inset-top) + 2.8rem) clamp(0.75rem, 3vw, 1.5rem) max(4.5rem, env(safe-area-inset-bottom) + 3.75rem);
-      position: relative;
-      transition: background-color 0.24s var(--ease);
-    }
-    @media (max-height: 540px) {
-      body { justify-content: flex-start; padding-top: max(3.2rem, env(safe-area-inset-top) + 2.5rem); }
+      padding: 2rem 1.25rem; position: relative;
+      transition: background-color 0.25s var(--ease);
     }
     body.has-wallpaper::before {
-      content: ""; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.42); z-index: 0; pointer-events: none;
+      content: ""; position: fixed; inset: 0;
+      background: rgba(0, 0, 0, 0.42); z-index: 0; pointer-events: none;
     }
-    html[data-theme="light"] body.has-wallpaper::before { background: rgba(255, 255, 255, 0.35); }
+    html[data-theme="light"] body.has-wallpaper::before {
+      background: rgba(255, 255, 255, 0.35);
+    }
 
     .stage {
-      position: relative; z-index: 1; contain: layout style;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: clamp(1.1rem, 3vw, 1.75rem); max-width: 40rem; width: 100%; margin: auto;
+      position: relative; z-index: 1;
+      display: flex; flex-direction: column; align-items: center; gap: 1.75rem;
+      max-width: 36rem; width: 100%;
       animation: fadeLiftIn 0.28s var(--ease);
     }
     body.blank-mode .stage,
     body.blank-mode #editModeBtn { display: none !important; }
 
     .nyx-title {
-      margin: 0; font-size: clamp(1.9rem, 5vw, 3.1rem); font-weight: 800;
-      letter-spacing: -0.045em; color: var(--text); user-select: none; text-align: center;
+      margin: 0; font-size: clamp(2.1rem, 5vw, 3rem); font-weight: 800;
+      letter-spacing: -0.04em; color: var(--text); user-select: none;
     }
 
-    /* Prominent Fluid Search Bar */
-    .nyx-home-search-wrap { width: min(36rem, 100%); margin: -0.25rem auto 0.15rem; }
-    .nyx-home-search-box {
-      width: 100%; display: flex; align-items: center; gap: 0.45rem;
-      background: var(--surface); border: 1.5px solid var(--border-strong);
-      border-radius: var(--radius-pill); padding: 0.3rem 0.38rem 0.3rem clamp(0.85rem, 2.5vw, 1.2rem);
-      box-shadow: var(--shadow-md);
-      transition: border-color 0.18s ease, box-shadow 0.18s var(--ease), transform 0.18s var(--ease);
-    }
-    .nyx-home-search-box:focus-within {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 4px var(--focus-ring), var(--shadow-md);
-      transform: translateY(-1px);
-    }
-    .nyx-home-search-input {
-      flex: 1; min-width: 0; border: none; background: transparent;
-      color: var(--text); font-size: clamp(0.88rem, 2vw, 0.98rem); font-weight: 500; outline: none;
-    }
-    .nyx-home-search-input::placeholder { color: var(--text-muted); }
-    .nyx-home-search-btn {
-      flex-shrink: 0; border-radius: var(--radius-pill); border: none; background: var(--accent);
-      color: var(--accent-text); padding: 0.55rem clamp(0.85rem, 2.5vw, 1.2rem);
-      font-size: 0.82rem; font-weight: 700; cursor: pointer;
-      transition: transform 0.16s var(--ease), opacity 0.14s ease, box-shadow 0.16s ease;
-    }
-    .nyx-home-search-btn:active { transform: scale(0.93); }
-
-    /* Pinned Grid */
     .pins-grid {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
-      gap: clamp(1.35rem, 3vw, 2rem) clamp(0.75rem, 2vw, 1.1rem); width: 100%;
+      gap: 2rem 1rem; width: 100%; padding-bottom: 1.5rem;
     }
     .pin-tile {
       width: 4.5rem; height: 4.5rem; border-radius: var(--radius-lg);
@@ -115,23 +87,20 @@
       position: relative; cursor: pointer; overflow: visible;
       user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
       box-shadow: var(--shadow-sm);
-      transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.18s var(--ease), transform 0.18s var(--ease);
+      transition: transform 0.18s var(--ease), background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.18s var(--ease);
     }
-    .pin-tile:active { transform: scale(0.93); }
-    .pin-tile.is-floating-drag {
-      position: fixed !important; z-index: 90 !important; margin: 0 !important;
-      transform: scale(1.08) !important; border-color: var(--text) !important;
-      background: var(--surface-hover) !important; box-shadow: var(--shadow-md) !important;
-      transition: none !important; pointer-events: none !important; touch-action: none !important;
+    .pin-tile:hover {
+      transform: translateY(-3px) scale(1.03);
+      background: var(--surface-hover); border-color: var(--border-strong); box-shadow: var(--shadow-md);
     }
-    .pin-tile.is-floating-drag .pin-corner-btn,
-    .pin-tile.is-floating-drag .pin-label { display: none !important; }
-    .pin-placeholder {
-      width: 4.5rem; height: 4.5rem; border-radius: var(--radius-lg);
-      border: 1.5px dashed var(--border-strong); background: rgba(128, 128, 128, 0.08);
-      pointer-events: none;
+    .pin-tile:active { transform: scale(0.94); }
+    .pin-tile.is-dragging {
+      z-index: 30; opacity: 0.94; transform: scale(1.09);
+      border-color: var(--text); box-shadow: var(--shadow-md);
+      transition: none; touch-action: none;
     }
     body.edit-pins .pin-tile:not(.add-pin-btn) { touch-action: none; }
+    .pin-tile.is-drop-target { border-color: var(--text); border-style: dashed; transform: scale(1.04); }
 
     .pin-icon-wrap {
       width: 100%; height: 100%; border-radius: inherit; overflow: hidden;
@@ -139,7 +108,7 @@
     }
     .pin-icon-wrap img.is-hd { width: 100%; height: 100%; object-fit: cover; display: block; }
     .pin-icon-wrap img.is-sd { width: 32px; height: 32px; object-fit: contain; display: block; border-radius: 6px; }
-    .pin-fallback { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; text-transform: uppercase; color: var(--text); }
+    .pin-fallback { font-size: 1.65rem; font-weight: 800; letter-spacing: -0.02em; text-transform: uppercase; color: var(--text); }
 
     .pin-label {
       position: absolute; top: calc(100% + 0.45rem); left: 50%;
@@ -148,33 +117,34 @@
       max-width: 8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       transition: opacity 0.18s var(--ease), transform 0.18s var(--ease);
     }
-    .pin-tile:focus-visible .pin-label { opacity: 1; transform: translate3d(-50%, 0, 0); }
+    .pin-tile:hover:not(.is-dragging) .pin-label,
+    .pin-tile:focus-visible:not(.is-dragging) .pin-label {
+      opacity: 1; transform: translate3d(-50%, 0, 0);
+    }
 
     .pin-corner-btn {
       position: absolute; right: -0.38rem; z-index: 4;
-      width: 1.35rem; height: 1.35rem; border-radius: 50%;
+      width: 1.32rem; height: 1.32rem; border-radius: 50%;
       border: 1px solid var(--border-strong); background: var(--bg); color: var(--text);
       display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
-      opacity: 0; transform: scale(0.72); pointer-events: none;
-      transition: opacity 0.16s var(--ease), transform 0.18s var(--ease), background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+      opacity: 0; transform: scale(0.75); pointer-events: none;
+      transition: opacity 0.14s var(--ease), transform 0.16s var(--ease), background-color 0.14s ease, border-color 0.14s ease;
     }
-    body.edit-pins:not(.is-dragging-any) .pin-tile .pin-corner-btn { opacity: 1; transform: scale(1); pointer-events: auto; }
-    .pin-corner-btn:active { transform: scale(0.88); }
+    .pin-tile:hover .pin-corner-btn,
+    body.edit-pins .pin-tile .pin-corner-btn { opacity: 1; transform: scale(1); pointer-events: auto; }
+    .pin-corner-btn:hover { background: var(--surface-hover); border-color: var(--text); transform: scale(1.12); }
+    .pin-corner-btn:active { transform: scale(0.9); }
     .pin-corner-btn svg { width: 0.72rem; height: 0.72rem; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
     .pin-remove { top: -0.38rem; }
     .pin-edit { bottom: -0.38rem; }
+    .pin-tile.is-dragging .pin-corner-btn { display: none !important; }
 
-    .add-pin-btn { border-style: dashed; }
-    .add-pin-btn .plus-glyph {
-      width: 1.45rem; height: 1.45rem; display: block;
-      stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round;
-      transform-origin: center; will-change: transform;
-      transition: transform 0.34s var(--ease);
-    }
+    .add-pin-btn { border-style: dashed; font-size: 1.6rem; font-weight: 300; }
+    .add-pin-btn .plus-glyph { transition: transform 0.22s var(--ease); display: inline-block; }
+    .add-pin-btn:hover .plus-glyph { transform: rotate(90deg) scale(1.1); }
 
-    /* Corner Controls + Button Reactions */
-    .top-right-actions { position: fixed; top: max(0.85rem, env(safe-area-inset-top)); right: max(0.85rem, env(safe-area-inset-right)); z-index: 20; }
-    .top-right-actions.is-hidden, .bottom-left-actions.is-hidden, .nyx-home-search-wrap.is-hidden { display: none; }
+    .top-right-actions { position: fixed; top: 1.1rem; right: 1.1rem; z-index: 20; }
+    .top-right-actions.is-hidden, .bottom-left-actions.is-hidden { display: none; }
 
     .icon-circle-btn {
       width: 2.45rem; height: 2.45rem; border-radius: 50%;
@@ -184,171 +154,205 @@
       transition: transform 0.18s var(--ease), background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.18s var(--ease);
     }
     .icon-circle-btn svg {
-      width: 1.15rem; height: 1.15rem; display: block;
-      stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
-      transform-origin: center; will-change: transform;
-      transition: transform 0.42s var(--ease);
+      width: 1.15rem; height: 1.15rem; stroke: currentColor; fill: none;
+      stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+      transition: transform 0.35s var(--ease);
     }
-    .icon-circle-btn:active { transform: scale(0.9); }
+    .icon-circle-btn:hover {
+      color: var(--text); background: var(--surface-hover);
+      border-color: var(--border-strong); transform: translateY(-2px); box-shadow: var(--shadow-md);
+    }
+    .icon-circle-btn:hover svg { transform: rotate(45deg); }
+    .icon-circle-btn:active { transform: scale(0.92); }
 
-    .bottom-left-actions { position: fixed; left: max(0.85rem, env(safe-area-inset-left)); bottom: max(0.85rem, env(safe-area-inset-bottom)); z-index: 20; }
+    .bottom-left-actions { position: fixed; left: 1.1rem; bottom: 1.1rem; z-index: 20; }
     .bottom-actions {
-      position: fixed; right: max(0.85rem, env(safe-area-inset-right)); bottom: max(0.85rem, env(safe-area-inset-bottom)); z-index: 20;
-      display: flex; align-items: center; gap: 0.42rem;
+      position: fixed; right: 1.1rem; bottom: 1.1rem; z-index: 20;
+      display: flex; align-items: center; gap: 0.45rem;
     }
 
     .pill-corner-btn, .btn {
-      padding: 0.56rem 1.05rem; border-radius: var(--radius-pill);
+      padding: 0.5rem 0.95rem; border-radius: var(--radius-pill);
       background: var(--surface); border: 1px solid var(--border);
       color: var(--text-muted); font-size: 0.8rem; font-weight: 700; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
-      line-height: 1; text-decoration: none; white-space: nowrap;
-      transition: transform 0.16s var(--ease), background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.16s var(--ease), opacity 0.14s ease;
+      text-decoration: none;
+      transition: transform 0.16s var(--ease), background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.16s var(--ease);
     }
-    .btn { color: var(--text); background: var(--surface-hover); border-color: var(--border-strong); }
-    .pill-corner-btn:active, .btn:active { transform: scale(0.93); }
+    .btn { color: var(--text); background: var(--bg); }
+    .pill-corner-btn:hover, .btn:hover {
+      color: var(--text); background: var(--surface-hover);
+      border-color: var(--border-strong); transform: translateY(-1.5px); box-shadow: var(--shadow-sm);
+    }
+    .pill-corner-btn:active, .btn:active { transform: scale(0.94); }
     .pill-corner-btn.active, .btn-primary {
       background: var(--accent); color: var(--accent-text); border-color: var(--accent);
     }
-
-    /* Desktop Pointer-Fine Hover Reactions (never stick on touch!) */
-    @media (hover: hover) and (pointer: fine) {
-      .nyx-home-search-btn:hover { opacity: 0.92; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.18); }
-      body:not(.is-dragging-any) .pin-tile:hover {
-        transform: translateY(-3px) scale(1.03); background: var(--surface-hover); border-color: var(--border-strong); box-shadow: var(--shadow-md);
-      }
-      body:not(.is-dragging-any) .pin-tile:hover .pin-label { opacity: 1; transform: translate3d(-50%, 0, 0); }
-      body:not(.is-dragging-any) .pin-tile:hover .pin-corner-btn { opacity: 1; transform: scale(1); pointer-events: auto; }
-      .pin-corner-btn:hover { background: var(--surface-hover); border-color: var(--text); transform: scale(1.14); }
-      .pin-remove:hover { color: #ef4444; border-color: rgba(239, 68, 68, 0.55); }
-      .add-pin-btn:hover .plus-glyph { transform: rotate(90deg) scale(1.1); }
-      .icon-circle-btn:hover { color: var(--text); background: var(--surface-hover); border-color: var(--border-strong); transform: scale(1.07); box-shadow: var(--shadow-md); }
-      .icon-circle-btn:hover svg { transform: rotate(90deg); }
-      .pill-corner-btn:hover, .btn:hover { color: var(--text); background: var(--surface-hover); border-color: var(--border-strong); transform: translateY(-1.5px); box-shadow: var(--shadow-sm); }
-      .pill-corner-btn.active:hover, .btn-primary:hover { opacity: 0.92; background: var(--accent); color: var(--accent-text); }
-      .bm-grip:hover { color: var(--text); background: var(--surface-hover); transform: scale(1.08); }
-      .bm-row:hover { background: var(--surface-hover); border-color: var(--border-strong); }
-      .bm-del:hover { color: #ef4444; border-color: rgba(239, 68, 68, 0.55); transform: scale(1.1) rotate(90deg); }
-      .bm-folder-add:hover { color: var(--text); border-color: var(--border-strong); transform: scale(1.1) rotate(90deg); }
-      .bm-folder-head:hover { background: var(--surface-hover); }
+    .pill-corner-btn.active:hover, .btn-primary:hover {
+      opacity: 0.92; background: var(--accent); color: var(--accent-text);
     }
 
-    /* Tactile Pill Toggle Switch */
-    .toggle-switch { position: relative; display: inline-block; width: 2.85rem; height: 1.55rem; flex-shrink: 0; cursor: pointer; }
+    .toggle-switch {
+      position: relative; display: inline-block; width: 2.8rem; height: 1.55rem;
+      flex-shrink: 0; cursor: pointer;
+    }
     .toggle-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
     .toggle-slider {
-      position: absolute; inset: 0; border-radius: 9999px; background-color: var(--border-strong);
-      transition: background-color 0.22s var(--ease), box-shadow 0.16s ease;
+      position: absolute; inset: 0; border-radius: 9999px;
+      background-color: var(--border-strong);
+      transition: background-color 0.2s var(--ease), transform 0.14s var(--ease), box-shadow 0.16s ease;
     }
+    .toggle-switch:hover .toggle-slider { box-shadow: 0 0 0 3px var(--focus-ring); }
+    .toggle-switch:active .toggle-slider { transform: scale(0.95); }
     .toggle-slider::before {
       content: ""; position: absolute; height: 1.15rem; width: 1.15rem;
-      left: 0.2rem; bottom: 0.2rem; border-radius: 9999px; background-color: var(--surface);
-      transition: transform 0.24s var(--ease), width 0.16s var(--ease), background-color 0.2s ease;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.24);
+      left: 0.2rem; bottom: 0.2rem; border-radius: 50%;
+      background-color: var(--surface);
+      transition: transform 0.22s var(--ease), background-color 0.2s ease;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.22);
     }
-    .toggle-switch:active .toggle-slider::before { width: 1.38rem; }
     .toggle-switch input:checked + .toggle-slider { background-color: var(--accent); }
-    .toggle-switch input:checked + .toggle-slider::before { transform: translateX(1.3rem); background-color: var(--accent-text); }
-    .toggle-switch input:checked:active + .toggle-slider::before { transform: translateX(1.07rem); }
-    .row-between.is-disabled { opacity: 0.42; pointer-events: none; }
+    .toggle-switch input:checked + .toggle-slider::before {
+      transform: translateX(1.25rem);
+      background-color: var(--accent-text);
+    }
 
-    /* Left Bookmarks Sidebar */
     .sidebar-backdrop {
-      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.56); z-index: 40;
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); z-index: 40;
       opacity: 0; visibility: hidden; pointer-events: none;
       transition: opacity 0.22s var(--ease), visibility 0s linear 0.22s;
     }
-    .sidebar-backdrop.open { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 0.22s var(--ease), visibility 0s; }
+    .sidebar-backdrop.open {
+      opacity: 1; visibility: visible; pointer-events: auto;
+      transition: opacity 0.22s var(--ease), visibility 0s;
+    }
     .bookmarks-sidebar {
       position: fixed; top: 0; left: 0; bottom: 0; z-index: 45;
-      width: min(24rem, 94vw); max-width: 95vw; min-width: min(17.5rem, 90vw);
-      background: var(--surface); border-right: 1px solid var(--border);
-      padding: max(1rem, env(safe-area-inset-top)) 1.15rem max(1rem, env(safe-area-inset-bottom)); overflow: hidden;
-      display: flex; flex-direction: column; gap: 0; text-align: center;
-      transform: translate3d(-104%, 0, 0); transition: transform 0.26s var(--ease);
+      width: min(22.5rem, 90vw); background: var(--surface);
+      border-right: 1px solid var(--border); padding: 1.1rem;
+      display: flex; flex-direction: column; gap: 0.8rem;
+      transform: translate3d(-104%, 0, 0);
+      transition: transform 0.26s var(--ease);
     }
     .bookmarks-sidebar.open { transform: translate3d(0, 0, 0); }
-    .bookmarks-sidebar.is-resizing { transition: none !important; user-select: none; }
-    .bm-resizer { position: absolute; top: 0; right: 0; bottom: 0; width: 10px; cursor: ew-resize; touch-action: none; z-index: 10; display: flex; align-items: center; justify-content: center; }
-    .bm-resizer::after { content: ""; width: 3px; height: 2.75rem; border-radius: 9999px; background: var(--border-strong); opacity: 0.35; transition: opacity 0.16s ease, height 0.16s var(--ease); }
-    .bm-header { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.7rem; padding-bottom: 0.85rem; border-bottom: 1px solid var(--border); position: relative; flex-shrink: 0; }
-    .bm-header h2 { margin: 0; font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
-    .bm-close-corner { position: absolute; top: -0.15rem; right: 0; width: 1.85rem; height: 1.85rem; padding: 0 !important; border-radius: 50%; line-height: 1; }
-    .bm-toolbar { display: flex; align-items: center; justify-content: center; gap: 0.4rem; flex-wrap: wrap; }
-    .bm-drawer { display: grid; grid-template-rows: 0fr; opacity: 0; margin-top: 0; flex-shrink: 0; transition: grid-template-rows 0.22s var(--ease), opacity 0.18s ease, margin-top 0.22s var(--ease); }
-    .bm-drawer.open { grid-template-rows: 1fr; opacity: 1; margin-top: 0.75rem; }
+    .bm-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+      padding-bottom: 0.65rem; border-bottom: 1px solid var(--border);
+    }
+    .bm-header h2 { margin: 0; font-size: 1.1rem; font-weight: 800; letter-spacing: -0.02em; }
+    .bm-header-actions, .bm-io-bar { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+
+    .bm-drawer {
+      display: grid; grid-template-rows: 0fr; opacity: 0;
+      transition: grid-template-rows 0.22s var(--ease), opacity 0.18s ease;
+    }
+    .bm-drawer.open { grid-template-rows: 1fr; opacity: 1; }
     .bm-drawer-inner { overflow: hidden; min-height: 0; }
-    .bm-add-card { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.8rem; border-radius: 16px; background: var(--bg); border: 1px solid var(--border); }
-    .bm-list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; padding: 0.75rem 0.2rem 1rem; contain: layout style; }
-    .bm-list-inner { width: 100%; min-width: 0; display: flex; flex-direction: column; gap: 0.55rem; }
-    .bm-grip { width: 1.45rem; height: 1.65rem; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-muted); cursor: grab; touch-action: none; flex-shrink: 0; transition: color 0.14s ease, background-color 0.14s ease, transform 0.14s var(--ease); }
-    .bm-grip svg { width: 0.82rem; height: 1.1rem; fill: currentColor; display: block; pointer-events: none; }
-    .bm-row { width: 100%; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 0.45rem; padding: 0.5rem 0.6rem 0.5rem 0.4rem; border-radius: 14px; background: var(--bg); border: 1px solid var(--border); text-align: left; transition: background-color 0.14s ease, border-color 0.14s ease; }
-    .bm-link { flex: 1; min-width: 0; text-decoration: none; color: var(--text); display: flex; flex-direction: column; justify-content: center; gap: 0.1rem; }
-    .bm-title { font-size: 0.85rem; font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .bm-url { font-size: 0.72rem; color: var(--text-muted); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .bm-del, .bm-folder-add { width: 1.65rem; height: 1.65rem; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; font-size: 0.95rem; font-weight: 600; line-height: 1; padding: 0; transition: transform 0.18s var(--ease), color 0.14s ease, border-color 0.14s ease; }
-    .bm-del:active, .bm-folder-add:active { transform: scale(0.88); }
-    .bm-folder { width: 100%; min-width: 0; border-radius: 16px; border: 1px solid var(--border); background: var(--surface-2); padding: 0.42rem; display: flex; flex-direction: column; gap: 0; }
-    .bm-folder.is-drop-target-into { border-color: var(--text) !important; background: var(--surface-hover) !important; }
-    .bm-folder-head { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; padding: 0.22rem 0.2rem 0.22rem 0.1rem; min-height: 2.1rem; cursor: pointer; border-radius: 10px; transition: background-color 0.14s ease; }
-    .bm-folder-left { display: flex; align-items: center; gap: 0.42rem; min-width: 0; flex: 1; text-align: left; }
-    .bm-chevron { width: 0.85rem; height: 0.85rem; stroke: var(--text-muted); fill: none; stroke-width: 2.3; transition: transform 0.2s var(--ease); flex-shrink: 0; }
-    .bm-folder.open .bm-chevron { transform: rotate(90deg); }
-    .bm-folder-name { font-size: 0.86rem; font-weight: 700; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .bm-folder-count { display: inline-flex; align-items: center; justify-content: center; line-height: 1; font-size: 0.7rem; font-weight: 700; color: var(--text-muted); min-width: 1.35rem; height: 1.35rem; padding: 0 0.4rem; border-radius: 9999px; background: var(--bg); border: 1px solid var(--border); }
+    .bm-add-card {
+      display: flex; flex-direction: column; gap: 0.5rem;
+      padding: 0.75rem; border-radius: 14px; background: var(--bg); border: 1px solid var(--border);
+    }
+
+    .bm-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 0.45rem; padding-right: 0.1rem; }
+    .bm-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+      padding: 0.55rem 0.7rem; border-radius: 12px;
+      background: var(--bg); border: 1px solid var(--border);
+      transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.14s var(--ease);
+    }
+    .bm-row:hover { background: var(--surface-hover); border-color: var(--border-strong); transform: translateX(2px); }
+    .bm-link { flex: 1; min-width: 0; text-decoration: none; color: var(--text); display: flex; flex-direction: column; gap: 0.1rem; }
+    .bm-title { font-size: 0.85rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bm-url { font-size: 0.72rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .bm-del {
+      width: 1.65rem; height: 1.65rem; border-radius: 50%;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text-muted);
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; flex-shrink: 0; font-size: 0.9rem; line-height: 1;
+      transition: transform 0.16s var(--ease), color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+    }
+    .bm-del:hover { color: #ef4444; border-color: rgba(239, 68, 68, 0.55); transform: scale(1.1) rotate(90deg); }
+    .bm-del:active { transform: scale(0.9); }
+
     .bm-folder-actions { display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; }
-    .bm-folder-body { display: grid; grid-template-rows: 0fr; opacity: 0; margin-top: 0; transition: grid-template-rows 0.22s var(--ease), opacity 0.18s ease, margin-top 0.22s var(--ease); }
-    .bm-folder.open .bm-folder-body { grid-template-rows: 1fr; opacity: 1; margin-top: 0.42rem; }
-    .bm-folder-items { overflow: hidden; min-height: 0; display: flex; flex-direction: column; gap: 0.35rem; }
-    .bm-folder-form { display: none; flex-direction: column; gap: 0.45rem; padding: 0.65rem; border-radius: 12px; background: var(--bg); border: 1px solid var(--border); }
-    .bm-folder-form.open { display: flex; animation: fadeLiftIn 0.18s var(--ease); }
-    .bm-floating-drag { position: fixed !important; z-index: 90 !important; margin: 0 !important; transform: scale(1.02) !important; border-color: var(--text) !important; box-shadow: var(--shadow-md) !important; transition: none !important; pointer-events: none !important; opacity: 0.96; }
-    .bm-placeholder { width: 100%; border-radius: 14px; border: 1.5px dashed var(--border-strong); background: rgba(128, 128, 128, 0.08); pointer-events: none; flex-shrink: 0; }
-    .bm-empty { text-align: center; color: var(--text-muted); font-size: 0.84rem; padding: 1.25rem 0.5rem; }
+    .bm-folder-add {
+      width: 1.65rem; height: 1.65rem; border-radius: 50%;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text-muted);
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; flex-shrink: 0; font-size: 1rem; font-weight: 600; line-height: 1;
+      transition: transform 0.18s var(--ease), color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+    }
+    .bm-folder-add:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface-hover); transform: scale(1.1) rotate(90deg); }
+    .bm-folder-add:active { transform: scale(0.9); }
 
-    /* 100% Opaque Solid Modals */
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 1rem; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.2s var(--ease), visibility 0s linear 0.2s; }
-    .modal-backdrop.open { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 0.2s var(--ease), visibility 0s; }
+    .bm-folder {
+      border-radius: 14px; border: 1px solid var(--border); background: var(--surface-2);
+      padding: 0.45rem; display: flex; flex-direction: column; gap: 0.35rem;
+    }
+    .bm-folder-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.45rem;
+      padding: 0.25rem 0.35rem; cursor: pointer; border-radius: 8px;
+      transition: background-color 0.14s ease;
+    }
+    .bm-folder-head:hover { background: var(--surface-hover); }
+    .bm-folder-left { display: flex; align-items: center; gap: 0.45rem; min-width: 0; flex: 1; }
+    .bm-chevron {
+      width: 0.85rem; height: 0.85rem; stroke: var(--text-muted); fill: none; stroke-width: 2.3;
+      transition: transform 0.2s var(--ease); flex-shrink: 0;
+    }
+    .bm-folder.open .bm-chevron { transform: rotate(90deg); }
+    .bm-folder-name { font-size: 0.86rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bm-folder-count {
+      font-size: 0.7rem; font-weight: 700; color: var(--text-muted);
+      padding: 0.1rem 0.45rem; border-radius: 9999px; background: var(--bg); border: 1px solid var(--border);
+    }
+    .bm-folder-body {
+      display: grid; grid-template-rows: 0fr; opacity: 0;
+      transition: grid-template-rows 0.22s var(--ease), opacity 0.18s ease;
+    }
+    .bm-folder.open .bm-folder-body { grid-template-rows: 1fr; opacity: 1; }
+    .bm-folder-items { overflow: hidden; min-height: 0; display: flex; flex-direction: column; gap: 0.35rem; padding-top: 0.15rem; }
+    .bm-inline-form {
+      display: none; flex-direction: column; gap: 0.45rem;
+      padding: 0.55rem; margin-bottom: 0.25rem; border-radius: 10px;
+      background: var(--bg); border: 1px solid var(--border);
+    }
+    .bm-inline-form.open { display: flex; }
+    .bm-empty { text-align: center; color: var(--text-muted); font-size: 0.84rem; padding: 2rem 0.5rem; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.56); z-index: 50;
+      display: flex; align-items: center; justify-content: center; padding: 1rem;
+      opacity: 0; visibility: hidden; pointer-events: none;
+      transition: opacity 0.2s var(--ease), visibility 0s linear 0.2s;
+    }
+    .modal-backdrop.open {
+      opacity: 1; visibility: visible; pointer-events: auto;
+      transition: opacity 0.2s var(--ease), visibility 0s;
+    }
     .modal-card {
-      width: 100%; max-width: 24.5rem; max-height: 90dvh; overflow-y: auto;
-      background: #ffffff; color: #09090b; border: 1px solid #e4e4e7;
-      border-radius: 24px; padding: clamp(1.1rem, 3vw, 1.45rem);
-      display: flex; flex-direction: column; gap: 0.9rem;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25); opacity: 1; backdrop-filter: none; text-align: center;
-      transform: translate3d(0, 12px, 0) scale(0.96); transition: transform 0.22s var(--ease);
+      width: 100%; max-width: 24.5rem; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 24px; padding: 1.35rem;
+      display: flex; flex-direction: column; gap: 0.9rem; box-shadow: var(--shadow-md);
+      transform: translate3d(0, 12px, 0) scale(0.96);
+      transition: transform 0.22s var(--ease);
     }
-    html[data-theme="dark"] .modal-card { background: #121215; color: #fafafa; border: 1px solid #27272a; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.72); }
     .modal-backdrop.open .modal-card { transform: translate3d(0, 0, 0) scale(1); }
-    .modal-card h2 { margin: 0; font-size: 1.08rem; font-weight: 800; text-align: center; }
-    .field-label { font-size: 0.78rem; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 0.35rem; text-align: center; }
-    .input-box { width: 100%; padding: 0.65rem 0.85rem; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.9rem; text-align: center; outline: none; transition: border-color 0.14s ease, box-shadow 0.14s ease; }
+    .modal-card h2 { margin: 0; font-size: 1.05rem; }
+    .field-label { font-size: 0.78rem; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 0.3rem; }
+    .input-box {
+      width: 100%; padding: 0.65rem 0.85rem; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.9rem;
+      outline: none; transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    }
     .input-box:focus { border-color: var(--text); box-shadow: 0 0 0 3px var(--focus-ring); }
-    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; font-size: 0.88rem; text-align: left; padding: 0.15rem 0.2rem; }
-    .file-pick-wrap { display: flex; flex-direction: column; align-items: center; gap: 0.45rem; }
-    .actions { display: flex; justify-content: center; gap: 0.5rem; margin-top: 0.25rem; flex-wrap: wrap; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; font-size: 0.88rem; }
+    .actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.3rem; }
 
-    .toast-msg {
-      position: fixed; top: 4.1rem; right: 1.1rem; z-index: 60; padding: 0.45rem 0.85rem; border-radius: 9999px;
-      background: var(--surface); border: 1px solid var(--border-strong); color: var(--text); font-size: 0.76rem; font-weight: 600;
-      box-shadow: var(--shadow-md); opacity: 0; pointer-events: none; transform: translate3d(0, -6px, 0);
-      transition: opacity 0.18s var(--ease), transform 0.18s var(--ease);
-    }
-    .toast-msg.show { opacity: 1; transform: translate3d(0, 0, 0); }
-
-    @keyframes fadeLiftIn { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
-
-    /* Responsive Breakpoints: Phone -> Flip Phone -> Quarter Monitor */
-    @media (max-width: 440px) {
-      .pin-tile, .pin-placeholder { width: 3.7rem; height: 3.7rem; border-radius: 16px; }
-      .pins-grid { gap: 1.35rem 0.7rem; }
-      .pill-corner-btn, .btn { padding: 0.46rem 0.8rem; font-size: 0.74rem; }
-    }
-    @media (max-width: 340px) {
-      .pin-tile, .pin-placeholder { width: 3.2rem; height: 3.2rem; border-radius: 14px; }
-      .nyx-home-search-btn { padding: 0.48rem 0.7rem; font-size: 0.75rem; }
-      .pill-corner-btn { padding: 0.4rem 0.65rem; font-size: 0.7rem; }
-      .bottom-actions { gap: 0.3rem; }
+    @keyframes fadeLiftIn {
+      from { opacity: 0; transform: translate3d(0, 8px, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
@@ -367,13 +371,6 @@
 
   <main class="stage">
     <h1 class="nyx-title">Nyx</h1>
-    <form class="nyx-home-search-wrap" id="nyxHomeSearchForm" autocomplete="off">
-      <div class="nyx-home-search-box">
-        <input class="nyx-home-search-input" id="nyxHomeSearchInput" type="search"
-            placeholder="Search privately with SearXNG..." aria-label="Search privately with SearXNG" />
-        <button class="nyx-home-search-btn" type="submit">Search</button>
-      </div>
-    </form>
     <div class="pins-grid" id="pinsGrid"></div>
   </main>
 
@@ -388,18 +385,21 @@
 
   <div class="sidebar-backdrop" id="bmBackdrop"></div>
   <aside class="bookmarks-sidebar" id="bookmarksSidebar" aria-label="Bookmarks">
-    <div class="bm-resizer" id="bmResizer" title="Drag to resize"></div>
     <div class="bm-header">
       <h2>Bookmarks</h2>
-      <button class="btn bm-close-corner" id="bmCloseBtn" type="button" aria-label="Close">×</button>
-      <div class="bm-toolbar">
+      <div class="bm-header-actions">
         <button class="btn btn-primary" id="bmToggleAdd" type="button">+ Add</button>
         <button class="btn" id="bmToggleFolder" type="button">+ Folder</button>
-        <button class="btn" id="bmImportBtn" type="button">Import</button>
-        <button class="btn" id="bmExportBtn" type="button">Export</button>
-        <input id="bmImportFile" type="file" accept=".html,.htm,.json" hidden />
+        <button class="btn" id="bmCloseBtn" type="button" aria-label="Close">×</button>
       </div>
     </div>
+
+    <div class="bm-io-bar">
+      <button class="btn" id="bmImportBtn" type="button">Import</button>
+      <button class="btn" id="bmExportBtn" type="button">Export</button>
+      <input id="bmImportFile" type="file" accept=".html,.htm,.json" hidden />
+    </div>
+
     <div class="bm-drawer" id="bmFolderDrawer">
       <div class="bm-drawer-inner">
         <form class="bm-add-card" id="bmFolderForm">
@@ -411,6 +411,7 @@
         </form>
       </div>
     </div>
+
     <div class="bm-drawer" id="bmAddDrawer">
       <div class="bm-drawer-inner">
         <form class="bm-add-card" id="bmAddForm">
@@ -423,6 +424,7 @@
         </form>
       </div>
     </div>
+
     <div class="bm-list" id="bmList"></div>
   </aside>
 
@@ -430,12 +432,12 @@
     <form class="modal-card" id="addForm">
       <h2 id="pinModalTitle">Pin Website</h2>
       <div>
-        <label class="field-label" for="pinLabelInput">Label (optional)</label>
-        <input class="input-box" id="pinLabelInput" type="text" placeholder="e.g. GitHub" />
-      </div>
-      <div>
         <label class="field-label" for="domainInput">Domain (e.g. github.com)</label>
         <input class="input-box" id="domainInput" type="text" placeholder="example.com" required />
+      </div>
+      <div>
+        <label class="field-label" for="customIconInput">Custom Icon URL (optional)</label>
+        <input class="input-box" id="customIconInput" type="url" placeholder="https://.../icon.svg or .png" />
       </div>
       <div class="actions">
         <button class="btn" type="button" id="cancelAdd">Cancel</button>
@@ -452,27 +454,13 @@
         <button class="btn" id="themeToggle" type="button">Dark</button>
       </div>
       <div class="row-between">
-        <span>Low-End Animation Mode</span>
-        <label class="toggle-switch">
-          <input id="lowEndHomeToggle" type="checkbox" />
-          <span class="toggle-slider"></span>
-        </label>
-      </div>
-      <div class="row-between" id="showSearchRow">
-        <span>Show search bar</span>
-        <label class="toggle-switch">
-          <input id="showSearchToggle" type="checkbox" checked />
-          <span class="toggle-slider"></span>
-        </label>
-      </div>
-      <div class="row-between" id="showSettingsRow">
         <span>Show Settings button</span>
         <label class="toggle-switch">
           <input id="showSettingsToggle" type="checkbox" checked />
           <span class="toggle-slider"></span>
         </label>
       </div>
-      <div class="row-between" id="showBmRow">
+      <div class="row-between">
         <span>Show Bookmarks button</span>
         <label class="toggle-switch">
           <input id="showBmToggle" type="checkbox" checked />
@@ -490,84 +478,51 @@
         <label class="field-label" for="customUrlInput">Custom New Tab URL (optional)</label>
         <input class="input-box" id="customUrlInput" type="url" placeholder="https://..." />
       </div>
-      <div class="file-pick-wrap">
+      <div>
         <label class="field-label" for="bgFile">Custom Background Image</label>
-        <input id="bgFile" type="file" accept="image/*" hidden />
-        <div class="actions">
-          <button class="btn" id="pickBgBtn" type="button">Choose Image</button>
-          <button class="btn" id="clearBgBtn" type="button">Reset Solid</button>
-        </div>
+        <input id="bgFile" type="file" accept="image/*" />
+        <button class="btn" id="clearBgBtn" type="button" style="margin-top:0.45rem;">Reset Solid Black/White</button>
       </div>
       <div class="actions">
-        <a class="btn" href="../onboarding/index.html">Run Setup</a>
+        <a class="btn" href="incognito.html">Preview Incognito</a>
         <button class="btn btn-primary" id="saveSettingsBtn" type="button">Done</button>
       </div>
     </div>
   </div>
 
-  <div class="toast-msg" id="navToast">Opens nyx://settings inside Nyx</div>
+  <div class="modal-backdrop" id="topSettingsModal">
+    <div class="modal-card">
+      <h2>Nyx Settings</h2>
+      <div class="row-between">
+        <span>Default Search</span>
+        <span style="font-size:0.8rem; color:var(--text-muted); font-weight:600;">search.faresfares.org</span>
+      </div>
+      <div class="row-between">
+        <span>Low-End Animation Mode</span>
+        <label class="toggle-switch">
+          <input id="lowEndToggle" type="checkbox" />
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="row-between">
+        <span>Use External Password Manager</span>
+        <label class="toggle-switch">
+          <input id="extPwToggle" type="checkbox" />
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" id="closeTopSettingsBtn" type="button">Close</button>
+      </div>
+    </div>
+  </div>
 
   <script>
-    function nyxSvg(viewBox, paths, cls) {
-      const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      s.setAttribute("viewBox", viewBox);
-      if (cls) s.setAttribute("class", cls);
-      for (const d of paths) {
-        const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        p.setAttribute("d", d);
-        s.appendChild(p);
-      }
-      return s;
-    }
-    function makeGripSvg() {
-      const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      s.setAttribute("viewBox", "0 0 12 18");
-      for (const cy of [3.5, 9, 14.5]) {
-        for (const cx of [3.5, 8.5]) {
-          const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-          c.setAttribute("cx", String(cx)); c.setAttribute("cy", String(cy)); c.setAttribute("r", "1.35");
-          s.appendChild(c);
-        }
-      }
-      return s;
-    }
-    function nyxClear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
-
     const root = document.documentElement;
     const store = {
       get: (k, d) => { try { return JSON.parse(localStorage.getItem("nyx_" + k)) ?? d; } catch { return d; } },
       set: (k, v) => localStorage.setItem("nyx_" + k, JSON.stringify(v))
     };
-
-    if (!store.get("setupDone", false)) {
-      window.location.replace("../onboarding/index.html");
-    }
-
-    let lowEnd = store.get("lowEnd", false);
-    root.dataset.noAnim = lowEnd ? "1" : "0";
-    document.getElementById("lowEndHomeToggle").checked = lowEnd;
-    document.getElementById("lowEndHomeToggle").onchange = (e) => {
-      lowEnd = e.target.checked; store.set("lowEnd", lowEnd);
-      root.dataset.noAnim = lowEnd ? "1" : "0";
-    };
-
-    const noAnim = () => root.dataset.noAnim === "1" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    function flipAnimate(elements, mutateDOM, duration = 220) {
-      if (noAnim()) { mutateDOM(); return; }
-      const first = new Map();
-      for (const el of elements) first.set(el, el.getBoundingClientRect());
-      mutateDOM();
-      for (const el of elements) {
-        const prev = first.get(el);
-        if (!prev) continue;
-        const next = el.getBoundingClientRect();
-        const dx = prev.left - next.left, dy = prev.top - next.top;
-        if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
-        el.getAnimations().forEach(a => a.cancel());
-        el.animate([{ transform: `translate3d(${dx}px, ${dy}px, 0)` }, { transform: "translate3d(0, 0, 0)" }],
-          { duration, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "none" });
-      }
-    }
 
     const customUrl = store.get("customUrl", "");
     const sysDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -576,82 +531,70 @@
     document.getElementById("themeToggle").textContent = theme === "dark" ? "Dark" : "Light";
 
     let blankMode = store.get("blankMode", false);
-    let showBmBtn = store.get("showBookmarksBtn", true);
-    let showSearchBar = store.get("showSearchBar", true);
-    let showSettingsBtn = store.get("showSettingsBtn", true);
-    const showSearchToggle = document.getElementById("showSearchToggle");
-    const showSearchRow = document.getElementById("showSearchRow");
-    const showSettingsToggle = document.getElementById("showSettingsToggle");
-    const showBmToggle = document.getElementById("showBmToggle");
-    const showSettingsRow = document.getElementById("showSettingsRow");
-    const showBmRow = document.getElementById("showBmRow");
-
-    function applyHomeVisibility() {
-      document.body.classList.toggle("blank-mode", blankMode);
-      document.getElementById("blankToggle").checked = blankMode;
-      if (blankMode) {
-        showSearchToggle.checked = false; showSettingsToggle.checked = false; showBmToggle.checked = false;
-        showSearchToggle.disabled = true; showSettingsToggle.disabled = true; showBmToggle.disabled = true;
-        showSearchRow.classList.add("is-disabled"); showSettingsRow.classList.add("is-disabled"); showBmRow.classList.add("is-disabled");
-        document.getElementById("nyxHomeSearchForm").classList.add("is-hidden");
-        document.getElementById("settingsCornerWrap").classList.add("is-hidden");
-        document.getElementById("bookmarksCornerWrap").classList.add("is-hidden");
-      } else {
-        showSearchToggle.disabled = false; showSettingsToggle.disabled = false; showBmToggle.disabled = false;
-        showSearchRow.classList.remove("is-disabled"); showSettingsRow.classList.remove("is-disabled"); showBmRow.classList.remove("is-disabled");
-        showSearchToggle.checked = showSearchBar; showSettingsToggle.checked = showSettingsBtn; showBmToggle.checked = showBmBtn;
-        document.getElementById("nyxHomeSearchForm").classList.toggle("is-hidden", !showSearchBar);
-        document.getElementById("settingsCornerWrap").classList.toggle("is-hidden", !showSettingsBtn);
-        document.getElementById("bookmarksCornerWrap").classList.toggle("is-hidden", !showBmBtn);
-      }
-    }
+    document.body.classList.toggle("blank-mode", blankMode);
+    document.getElementById("blankToggle").checked = blankMode;
     document.getElementById("customUrlInput").value = customUrl;
-    applyHomeVisibility();
+
+    let showBmBtn = store.get("showBookmarksBtn", true);
+    document.getElementById("showBmToggle").checked = showBmBtn;
+    document.getElementById("bookmarksCornerWrap").classList.toggle("is-hidden", !showBmBtn);
+
+    let showSettingsBtn = store.get("showSettingsBtn", true);
+    document.getElementById("showSettingsToggle").checked = showSettingsBtn;
+    document.getElementById("settingsCornerWrap").classList.toggle("is-hidden", !showSettingsBtn);
+
+    let lowEnd = store.get("lowEnd", false);
+    root.dataset.noAnim = lowEnd ? "1" : "0";
+    document.getElementById("lowEndToggle").checked = lowEnd;
+
+    let extPw = store.get("extPwManager", false);
+    document.getElementById("extPwToggle").checked = extPw;
 
     const savedBg = store.get("bgImage", "");
-    if (savedBg) { document.body.style.backgroundImage = `url(${savedBg})`; document.body.classList.add("has-wallpaper"); }
+    if (savedBg) {
+      document.body.style.backgroundImage = `url(${savedBg})`;
+      document.body.classList.add("has-wallpaper");
+    }
 
-    document.getElementById("nyxHomeSearchForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const q = document.getElementById("nyxHomeSearchInput").value.trim();
-      if (!q) return;
-      if (/^https?:\/\//i.test(q)) window.location.href = q;
-      else window.location.href = "https://search.faresfares.org/search?q=" + encodeURIComponent(q);
-    });
-
-    let pins = store.get("pins", []).map(p => typeof p === "string" ? { domain: p, label: "" } : { domain: p.domain, label: p.label || "" });
-    const pinDataMap = new WeakMap();
-    let editingIndex = null, suppressNextClick = false;
+    let pins = store.get("pins", []).map(p => typeof p === "string" ? { domain: p, icon: "" } : p);
+    let editingIndex = null;
+    let suppressNextClick = false;
     const grid = document.getElementById("pinsGrid");
-    const cleanDomain = (raw) => raw.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+
+    function cleanDomain(raw) {
+      return raw.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    }
 
     function openPinModal(idx = null) {
       editingIndex = idx;
       const isEdit = idx !== null;
       document.getElementById("pinModalTitle").textContent = isEdit ? "Edit Website" : "Pin Website";
       document.getElementById("savePinBtn").textContent = isEdit ? "Save" : "Pin";
-      document.getElementById("pinLabelInput").value = isEdit ? (pins[idx].label || "") : "";
       document.getElementById("domainInput").value = isEdit ? pins[idx].domain : "";
+      document.getElementById("customIconInput").value = isEdit ? (pins[idx].icon || "") : "";
       document.getElementById("addModal").classList.add("open");
-      document.getElementById("pinLabelInput").focus();
+      document.getElementById("domainInput").focus();
     }
 
-    function loadBestIcon(clean, displayLabel, wrap) {
+    function loadBestIcon(clean, customIcon, wrap) {
       const candidates = [];
+      if (customIcon) candidates.push(customIcon);
       if (location.protocol === "chrome:") {
         candidates.push(`chrome://favicon2/?size=128&scaleFactor=2x&allowGoogleServerFallback=0&pageUrl=https://${clean}`);
       }
-      candidates.push(`https://${clean}/favicon.svg`, `https://${clean}/apple-touch-icon.png`, `https://www.${clean}/apple-touch-icon.png`, `https://${clean}/favicon.ico`);
+      candidates.push(
+        `https://${clean}/favicon.svg`,
+        `https://${clean}/apple-touch-icon.png`,
+        `https://www.${clean}/apple-touch-icon.png`,
+        `https://${clean}/favicon.ico`
+      );
       let i = 0;
       const img = document.createElement("img");
-      img.alt = ""; img.draggable = false;
+      img.alt = "";
+      img.draggable = false;
       const tryNext = () => {
         if (i >= candidates.length) {
-          nyxClear(wrap);
-          const sp = document.createElement("span");
-          sp.className = "pin-fallback";
-          sp.textContent = (displayLabel || clean).trim().charAt(0) || "?";
-          wrap.appendChild(sp);
+          wrap.innerHTML = `<span class="pin-fallback">${clean.charAt(0) || "?"}</span>`;
           return;
         }
         img.src = candidates[i++];
@@ -665,366 +608,424 @@
       tryNext();
     }
 
-    function attachPointerDrag(tile) {
-      let startX = 0, startY = 0, baseLeft = 0, baseTop = 0, dragging = false, holdTimer = null, pointerId = null, placeholder = null, lastSwapTime = 0;
-      const beginDrag = (e) => {
-        dragging = true; suppressNextClick = true; document.body.classList.add("is-dragging-any");
-        const rect = tile.getBoundingClientRect(); baseLeft = rect.left; baseTop = rect.top;
-        placeholder = document.createElement("div"); placeholder.className = "pin-placeholder";
-        grid.insertBefore(placeholder, tile);
-        tile.style.left = baseLeft + "px"; tile.style.top = baseTop + "px";
-        tile.classList.add("is-floating-drag"); document.body.appendChild(tile);
+    function attachPointerDrag(tile, idx) {
+      let startX = 0, startY = 0, dragging = false, holdTimer = null, pointerId = null;
+      const cleanup = () => {
+        clearTimeout(holdTimer);
+        tile.classList.remove("is-dragging");
+        tile.style.transform = "";
+        grid.querySelectorAll(".is-drop-target").forEach(el => el.classList.remove("is-drop-target"));
+        dragging = false;
+      };
+      const startDrag = (e) => {
+        dragging = true; suppressNextClick = true; tile.classList.add("is-dragging");
         try { tile.setPointerCapture(pointerId); } catch {}
         if (e.pointerType === "touch" && navigator.vibrate) navigator.vibrate(15);
       };
       tile.addEventListener("pointerdown", (e) => {
         if (e.target.closest(".pin-corner-btn") || e.button > 0) return;
         pointerId = e.pointerId; startX = e.clientX; startY = e.clientY; dragging = false;
-        if (e.pointerType === "touch" && !document.body.classList.contains("edit-pins")) holdTimer = setTimeout(() => beginDrag(e), 220);
+        if (e.pointerType === "touch" && !document.body.classList.contains("edit-pins")) {
+          holdTimer = setTimeout(() => startDrag(e), 260);
+        }
       });
       tile.addEventListener("pointermove", (e) => {
         if (pointerId !== e.pointerId) return;
-        const dx = e.clientX - startX, dy = e.clientY - startY;
+        const dx = e.clientX - startX, dy = e.clientY - startY, dist = Math.hypot(dx, dy);
         if (!dragging) {
-          if (e.pointerType === "touch" && !document.body.classList.contains("edit-pins")) { if (Math.hypot(dx, dy) > 8) clearTimeout(holdTimer); return; }
-          if (Math.hypot(dx, dy) > 6) beginDrag(e); else return;
+          if (e.pointerType === "touch" && !document.body.classList.contains("edit-pins")) {
+            if (dist > 8) clearTimeout(holdTimer);
+            return;
+          }
+          if (dist > 6) startDrag(e); else return;
         }
         e.preventDefault();
-        tile.style.left = (baseLeft + dx) + "px"; tile.style.top = (baseTop + dy) + "px";
-        const now = performance.now(); if (now - lastSwapTime < 110) return;
-        const tr = tile.getBoundingClientRect(), cx = tr.left + tr.width / 2, cy = tr.top + tr.height / 2;
-        const siblings = [...grid.querySelectorAll(".pin-tile:not(.add-pin-btn)")];
-        const hit = siblings.find(el => {
-          const r = el.getBoundingClientRect(), mx = r.width * 0.1, my = r.height * 0.1;
-          return cx >= r.left + mx && cx <= r.right - mx && cy >= r.top + my && cy <= r.bottom - my;
-        });
-        if (hit) {
-          lastSwapTime = now;
-          const allNodes = [...grid.children], pIdx = allNodes.indexOf(placeholder), hIdx = allNodes.indexOf(hit);
-          flipAnimate(siblings, () => { if (pIdx < hIdx) grid.insertBefore(placeholder, hit.nextSibling); else grid.insertBefore(placeholder, hit); }, 230);
-        }
+        tile.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.08)`;
+        tile.style.pointerEvents = "none";
+        const under = document.elementFromPoint(e.clientX, e.clientY)?.closest(".pin-tile[data-idx]");
+        tile.style.pointerEvents = "";
+        grid.querySelectorAll(".is-drop-target").forEach(el => el.classList.remove("is-drop-target"));
+        if (under && Number(under.dataset.idx) !== idx) under.classList.add("is-drop-target");
       });
       const finish = (e) => {
         if (pointerId !== e.pointerId) return;
         clearTimeout(holdTimer);
         if (dragging) {
-          const fromRect = tile.getBoundingClientRect();
-          tile.classList.remove("is-floating-drag"); tile.style.left = ""; tile.style.top = "";
-          grid.insertBefore(tile, placeholder); placeholder.remove(); placeholder = null;
-          const toRect = tile.getBoundingClientRect();
-          document.body.classList.remove("is-dragging-any");
-          pins = [...grid.querySelectorAll(".pin-tile:not(.add-pin-btn)")].map(el => pinDataMap.get(el));
-          store.set("pins", pins);
-          const dx = fromRect.left - toRect.left, dy = fromRect.top - toRect.top;
-          if (!noAnim() && (Math.abs(dx) > 1 || Math.abs(dy) > 1)) {
-            tile.animate([{ transform: `translate3d(${dx}px, ${dy}px, 0) scale(1.08)` }, { transform: "translate3d(0, 0, 0) scale(1)" }],
-              { duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }).onfinish = () => renderPins();
-          } else renderPins();
-          setTimeout(() => { suppressNextClick = false; }, 60);
-        }
-        dragging = false; pointerId = null;
+          tile.style.pointerEvents = "none";
+          const under = document.elementFromPoint(e.clientX, e.clientY)?.closest(".pin-tile[data-idx]");
+          tile.style.pointerEvents = "";
+          if (under) {
+            const targetIdx = Number(under.dataset.idx);
+            if (!Number.isNaN(targetIdx) && targetIdx !== idx) {
+              const [moved] = pins.splice(idx, 1);
+              pins.splice(targetIdx, 0, moved);
+              store.set("pins", pins);
+            }
+          }
+          cleanup(); renderPins();
+          setTimeout(() => { suppressNextClick = false; }, 50);
+        } else cleanup();
+        pointerId = null;
       };
       tile.addEventListener("pointerup", finish);
-      tile.addEventListener("pointercancel", finish);
+      tile.addEventListener("pointercancel", () => { cleanup(); pointerId = null; });
     }
 
     function renderPins() {
-      nyxClear(grid);
-      const editBtn = document.getElementById("editModeBtn");
-      if (pins.length === 0) {
-        editBtn.style.display = "none";
-        document.body.classList.remove("edit-pins");
-        editBtn.classList.remove("active"); editBtn.textContent = "Edit";
-      } else editBtn.style.display = "";
-
+      grid.innerHTML = "";
       pins.forEach((pin, idx) => {
-        const clean = cleanDomain(pin.domain), displayLabel = (pin.label || "").trim() || clean;
-        const a = document.createElement("a"); a.className = "pin-tile"; a.href = "https://" + clean; a.draggable = false;
-        pinDataMap.set(a, pin);
-        a.addEventListener("click", (e) => { if (suppressNextClick || document.body.classList.contains("edit-pins")) e.preventDefault(); });
+        const clean = cleanDomain(pin.domain);
+        const a = document.createElement("a");
+        a.className = "pin-tile"; a.dataset.idx = idx; a.href = "https://" + clean; a.draggable = false;
+        a.addEventListener("click", (e) => {
+          if (suppressNextClick || document.body.classList.contains("edit-pins")) e.preventDefault();
+        });
         const wrap = document.createElement("div"); wrap.className = "pin-icon-wrap";
-        loadBestIcon(clean, displayLabel, wrap);
-        const label = document.createElement("span"); label.className = "pin-label"; label.textContent = displayLabel;
-        const rm = document.createElement("button"); rm.className = "pin-corner-btn pin-remove"; rm.type = "button"; rm.title = "Remove";
-        rm.appendChild(nyxSvg("0 0 24 24", ["M18 6L6 18", "M6 6l12 12"]));
+        loadBestIcon(clean, pin.icon, wrap);
+        const label = document.createElement("span"); label.className = "pin-label"; label.textContent = clean;
+        const rm = document.createElement("button");
+        rm.className = "pin-corner-btn pin-remove"; rm.type = "button"; rm.title = "Remove";
+        rm.innerHTML = `<svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>`;
         rm.onclick = (e) => { e.preventDefault(); e.stopPropagation(); pins.splice(idx, 1); store.set("pins", pins); renderPins(); };
-        const edit = document.createElement("button"); edit.className = "pin-corner-btn pin-edit"; edit.type = "button"; edit.title = "Edit website";
-        edit.appendChild(nyxSvg("0 0 24 24", ["M12 20h9", "M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"]));
+        const edit = document.createElement("button");
+        edit.className = "pin-corner-btn pin-edit"; edit.type = "button"; edit.title = "Edit website";
+        edit.innerHTML = `<svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`;
         edit.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openPinModal(idx); };
         a.append(wrap, label, rm, edit);
-        attachPointerDrag(a);
+        attachPointerDrag(a, idx);
         grid.appendChild(a);
       });
-      const add = document.createElement("button"); add.className = "pin-tile add-pin-btn"; add.type = "button"; add.title = "Pin website";
-      add.appendChild(nyxSvg("0 0 24 24", ["M12 5v14", "M5 12h14"], "plus-glyph"));
-      const al = document.createElement("span"); al.className = "pin-label"; al.textContent = "Add site";
-      add.appendChild(al);
+      const add = document.createElement("button");
+      add.className = "pin-tile add-pin-btn"; add.type = "button"; add.title = "Pin website by domain";
+      add.innerHTML = `<span class="plus-glyph" aria-hidden="true">+</span><span class="pin-label">Add site</span>`;
       add.onclick = () => openPinModal(null);
       grid.appendChild(add);
     }
     renderPins();
 
-    let bookmarks = store.get("bookmarks", []).map(item => item.type === "folder" ? item : { type: "link", title: item.title || item.url, url: item.url });
-    const bmDataMap = new WeakMap();
-    const sidebar = document.getElementById("bookmarksSidebar"), bmBackdrop = document.getElementById("bmBackdrop");
-    const bmList = document.getElementById("bmList"), bmAddDrawer = document.getElementById("bmAddDrawer"), bmFolderDrawer = document.getElementById("bmFolderDrawer");
-    const setSidebar = (open) => { sidebar.classList.toggle("open", open); bmBackdrop.classList.toggle("open", open); };
+    let bookmarks = store.get("bookmarks", []).map(item =>
+      item.type === "folder" ? item : { type: "link", title: item.title || item.url, url: item.url }
+    );
+    const sidebar = document.getElementById("bookmarksSidebar");
+    const bmBackdrop = document.getElementById("bmBackdrop");
+    const bmList = document.getElementById("bmList");
+    const bmAddDrawer = document.getElementById("bmAddDrawer");
+    const bmFolderDrawer = document.getElementById("bmFolderDrawer");
+    let activeInlineFolderIdx = null;
+
+    function setSidebar(open) {
+      sidebar.classList.toggle("open", open);
+      bmBackdrop.classList.toggle("open", open);
+    }
     document.getElementById("openBookmarksBtn").onclick = () => setSidebar(true);
     document.getElementById("bmCloseBtn").onclick = () => setSidebar(false);
     bmBackdrop.onclick = () => setSidebar(false);
 
-    const savedBmWidth = store.get("bmWidth", null);
-    if (savedBmWidth) sidebar.style.width = savedBmWidth + "px";
-    const bmResizer = document.getElementById("bmResizer");
-    bmResizer.addEventListener("pointerdown", (e) => {
-      if (e.button > 0) return; e.preventDefault();
-      const pid = e.pointerId; sidebar.classList.add("is-resizing");
-      try { bmResizer.setPointerCapture(pid); } catch {}
-      const onMove = (ev) => { if (ev.pointerId === pid) sidebar.style.width = Math.max(260, Math.min(Math.min(760, window.innerWidth * 0.95), ev.clientX)) + "px"; };
-      const onEnd = (ev) => {
-        if (ev.pointerId !== pid) return;
-        bmResizer.removeEventListener("pointermove", onMove); bmResizer.removeEventListener("pointerup", onEnd); bmResizer.removeEventListener("pointercancel", onEnd);
-        sidebar.classList.remove("is-resizing"); store.set("bmWidth", Math.round(sidebar.getBoundingClientRect().width));
-      };
-      bmResizer.addEventListener("pointermove", onMove); bmResizer.addEventListener("pointerup", onEnd); bmResizer.addEventListener("pointercancel", onEnd);
-    });
-
-    const normalizeUrl = (raw) => /^https?:\/\//i.test(raw.trim()) ? raw.trim() : "https://" + raw.trim();
-
-    function syncBookmarksFromDOM(listInner) {
-      const next = [];
-      for (const node of listInner.children) {
-        if (node.classList.contains("bm-folder")) {
-          const folderData = bmDataMap.get(node);
-          const itemsBox = node.querySelector(".bm-folder-items");
-          folderData.items = [...itemsBox.children].filter(ch => ch.classList.contains("bm-row")).map(ch => bmDataMap.get(ch));
-          next.push(folderData);
-        } else if (node.classList.contains("bm-row")) next.push(bmDataMap.get(node));
-      }
-      bookmarks = next; store.set("bookmarks", bookmarks);
-    }
-
-    function attachBookmarkDrag(gripEl, itemEl, isFolder) {
-      gripEl.addEventListener("pointerdown", (e) => {
-        if (e.button > 0) return; e.preventDefault(); e.stopPropagation();
-        const listInner = bmList.querySelector(".bm-list-inner"); if (!listInner) return;
-        const pid = e.pointerId, rect = itemEl.getBoundingClientRect(), startX = e.clientX, startY = e.clientY, baseLeft = rect.left, baseTop = rect.top;
-        const placeholder = document.createElement("div"); placeholder.className = "bm-placeholder"; placeholder.style.height = rect.height + "px";
-        itemEl.parentElement.insertBefore(placeholder, itemEl);
-        itemEl.style.left = baseLeft + "px"; itemEl.style.top = baseTop + "px"; itemEl.style.width = rect.width + "px";
-        itemEl.classList.add("bm-floating-drag"); document.body.appendChild(itemEl);
-        try { gripEl.setPointerCapture(pid); } catch {}
-        let hoveredFolder = null, lastMoveTime = 0;
-        const placeSmoothly = (parent, beforeNode) => {
-          if (placeholder.parentElement === parent && placeholder.nextSibling === beforeNode) return;
-          const now = performance.now(); if (now - lastMoveTime < 90) return; lastMoveTime = now;
-          flipAnimate([...listInner.querySelectorAll(".bm-row, .bm-folder")], () => parent.insertBefore(placeholder, beforeNode || null), 200);
-        };
-        const clearHL = () => { if (hoveredFolder) { hoveredFolder.classList.remove("is-drop-target-into"); hoveredFolder = null; } };
-        const onMove = (ev) => {
-          if (ev.pointerId !== pid) return; ev.preventDefault();
-          itemEl.style.left = (baseLeft + (ev.clientX - startX)) + "px"; itemEl.style.top = (baseTop + (ev.clientY - startY)) + "px";
-          clearHL();
-          const dr = itemEl.getBoundingClientRect(), y = dr.top + dr.height / 2;
-          const topChildren = [...listInner.children].filter(n => n !== placeholder && (n.classList.contains("bm-row") || n.classList.contains("bm-folder")));
-          if (!topChildren.length) { placeSmoothly(listInner, null); return; }
-          if (y < topChildren[0].getBoundingClientRect().top) { placeSmoothly(listInner, topChildren[0]); return; }
-          if (y > topChildren[topChildren.length - 1].getBoundingClientRect().bottom) { placeSmoothly(listInner, null); return; }
-          for (const child of topChildren) {
-            const cr = child.getBoundingClientRect(); if (y < cr.top || y > cr.bottom) continue;
-            if (child.classList.contains("bm-row")) { placeSmoothly(listInner, y < cr.top + cr.height / 2 ? child : child.nextSibling); return; }
-            if (child.classList.contains("bm-folder")) {
-              if (isFolder) { placeSmoothly(listInner, y < cr.top + cr.height / 2 ? child : child.nextSibling); return; }
-              const headRect = child.querySelector(".bm-folder-head").getBoundingClientRect(), isOpen = child.classList.contains("open");
-              if (y < headRect.top + headRect.height * 0.25) { placeSmoothly(listInner, child); return; }
-              if (y > (isOpen ? cr.bottom - 8 : headRect.bottom - headRect.height * 0.25)) { placeSmoothly(listInner, child.nextSibling); return; }
-              hoveredFolder = child; child.classList.add("is-drop-target-into");
-              const itemsBox = child.querySelector(".bm-folder-items"), subRows = [...itemsBox.children].filter(n => n.classList.contains("bm-row"));
-              if (!isOpen || !subRows.length) { placeSmoothly(itemsBox, null); return; }
-              for (const sub of subRows) { const sr = sub.getBoundingClientRect(); if (y < sr.top + sr.height / 2) { placeSmoothly(itemsBox, sub); return; } }
-              placeSmoothly(itemsBox, null); return;
-            }
-          }
-        };
-        const onEnd = (ev) => {
-          if (ev.pointerId !== pid) return;
-          gripEl.removeEventListener("pointermove", onMove); gripEl.removeEventListener("pointerup", onEnd); gripEl.removeEventListener("pointercancel", onEnd);
-          clearHL();
-          const fromRect = itemEl.getBoundingClientRect();
-          itemEl.classList.remove("bm-floating-drag"); itemEl.style.left = ""; itemEl.style.top = ""; itemEl.style.width = "";
-          const parentFolder = placeholder.closest(".bm-folder");
-          if (parentFolder && !isFolder) { const fData = bmDataMap.get(parentFolder); if (fData) fData.open = true; }
-          placeholder.parentElement.insertBefore(itemEl, placeholder); placeholder.remove();
-          const toRect = itemEl.getBoundingClientRect(); syncBookmarksFromDOM(listInner);
-          const dx = fromRect.left - toRect.left, dy = fromRect.top - toRect.top;
-          if (!noAnim() && (Math.abs(dx) > 1 || Math.abs(dy) > 1)) {
-            itemEl.animate([{ transform: `translate3d(${dx}px, ${dy}px, 0) scale(1.02)` }, { transform: "translate3d(0, 0, 0) scale(1)" }],
-              { duration: 190, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }).onfinish = () => renderBookmarks();
-          } else renderBookmarks();
-        };
-        gripEl.addEventListener("pointermove", onMove); gripEl.addEventListener("pointerup", onEnd); gripEl.addEventListener("pointercancel", onEnd);
-      });
+    function normalizeUrl(raw) {
+      const u = raw.trim();
+      return /^https?:\/\//i.test(u) ? u : "https://" + u;
     }
 
     function makeBookmarkRow(bm, onRemove) {
-      const row = document.createElement("div"); row.className = "bm-row"; bmDataMap.set(row, bm);
-      const grip = document.createElement("span"); grip.className = "bm-grip"; grip.title = "Drag to move anywhere"; grip.appendChild(makeGripSvg());
+      const row = document.createElement("div"); row.className = "bm-row";
       const a = document.createElement("a"); a.className = "bm-link"; a.href = bm.url;
       const t = document.createElement("span"); t.className = "bm-title"; t.textContent = bm.title || bm.url;
       const u = document.createElement("span"); u.className = "bm-url"; u.textContent = bm.url;
       a.append(t, u);
-      const del = document.createElement("button"); del.className = "bm-del"; del.type = "button"; del.title = "Remove bookmark"; del.textContent = "×";
+      const del = document.createElement("button");
+      del.className = "bm-del"; del.type = "button"; del.title = "Remove bookmark"; del.textContent = "×";
       del.onclick = onRemove;
-      row.append(grip, a, del);
-      attachBookmarkDrag(grip, row, false);
+      row.append(a, del);
       return row;
     }
 
     function renderBookmarks() {
-      nyxClear(bmList);
-      const listInner = document.createElement("div"); listInner.className = "bm-list-inner"; bmList.appendChild(listInner);
+      bmList.innerHTML = "";
       if (!bookmarks.length) {
-        const em = document.createElement("div"); em.className = "bm-empty";
-        em.textContent = "No bookmarks yet. Click + Add, + Folder, or Import a bookmarks.html file.";
-        listInner.appendChild(em); return;
+        bmList.innerHTML = `<div class="bm-empty">No bookmarks yet. Click "+ Add", "+ Folder", or Import a bookmarks.html file.</div>`;
+        return;
       }
       bookmarks.forEach((item, idx) => {
         if (item.type === "folder") {
-          const box = document.createElement("div"); box.className = "bm-folder" + (item.open !== false ? " open" : ""); bmDataMap.set(box, item);
+          const box = document.createElement("div");
+          const isOpen = item.open !== false || activeInlineFolderIdx === idx;
+          box.className = "bm-folder" + (isOpen ? " open" : "");
+
           const head = document.createElement("div"); head.className = "bm-folder-head";
-          const grip = document.createElement("span"); grip.className = "bm-grip"; grip.title = "Drag to reorder folder"; grip.appendChild(makeGripSvg());
           const left = document.createElement("div"); left.className = "bm-folder-left";
-          const chev = nyxSvg("0 0 24 24", ["M9 18l6-6-6-6"], "bm-chevron");
-          const fn = document.createElement("span"); fn.className = "bm-folder-name"; fn.textContent = item.name;
-          const fc = document.createElement("span"); fc.className = "bm-folder-count"; fc.textContent = String(item.items.length);
-          left.append(grip, chev, fn, fc);
+          left.innerHTML = `
+            <svg class="bm-chevron" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+            <span class="bm-folder-name">${item.name}</span>
+            <span class="bm-folder-count">${item.items.length}</span>
+          `;
+          head.onclick = (e) => {
+            if (e.target.closest(".bm-folder-actions")) return;
+            item.open = item.open === false;
+            store.set("bookmarks", bookmarks);
+            box.classList.toggle("open", item.open);
+          };
+
           const actions = document.createElement("div"); actions.className = "bm-folder-actions";
-          const addInFolderBtn = document.createElement("button"); addInFolderBtn.className = "bm-folder-add"; addInFolderBtn.type = "button"; addInFolderBtn.textContent = "+";
-          const delFolder = document.createElement("button"); delFolder.className = "bm-del"; delFolder.type = "button"; delFolder.textContent = "×";
-          delFolder.onclick = (e) => { e.stopPropagation(); bookmarks.splice(idx, 1); store.set("bookmarks", bookmarks); renderBookmarks(); };
-          actions.append(addInFolderBtn, delFolder); head.append(left, actions);
+          const addToFolder = document.createElement("button");
+          addToFolder.className = "bm-folder-add"; addToFolder.type = "button";
+          addToFolder.title = "Add bookmark to folder"; addToFolder.textContent = "+";
+          addToFolder.onclick = (e) => {
+            e.stopPropagation();
+            item.open = true;
+            activeInlineFolderIdx = activeInlineFolderIdx === idx ? null : idx;
+            store.set("bookmarks", bookmarks);
+            renderBookmarks();
+            if (activeInlineFolderIdx === idx) {
+              box.querySelector(".bm-inline-title")?.focus();
+            }
+          };
+
+          const delFolder = document.createElement("button");
+          delFolder.className = "bm-del"; delFolder.type = "button"; delFolder.title = "Remove folder"; delFolder.textContent = "×";
+          delFolder.onclick = (e) => {
+            e.stopPropagation();
+            if (activeInlineFolderIdx === idx) activeInlineFolderIdx = null;
+            bookmarks.splice(idx, 1);
+            store.set("bookmarks", bookmarks);
+            renderBookmarks();
+          };
+          actions.append(addToFolder, delFolder);
+          head.append(left, actions);
+
           const body = document.createElement("div"); body.className = "bm-folder-body";
           const inner = document.createElement("div"); inner.className = "bm-folder-items";
-          const fForm = document.createElement("form"); fForm.className = "bm-folder-form";
-          const fTitle = document.createElement("input"); fTitle.className = "input-box"; fTitle.type = "text"; fTitle.placeholder = "Title (e.g. Docs)"; fTitle.required = true;
-          const fUrl = document.createElement("input"); fUrl.className = "input-box"; fUrl.type = "text"; fUrl.placeholder = "URL (e.g. https://...)"; fUrl.required = true;
-          const fActs = document.createElement("div"); fActs.className = "actions";
-          const fCan = document.createElement("button"); fCan.className = "btn"; fCan.type = "button"; fCan.textContent = "Cancel";
-          const fSub = document.createElement("button"); fSub.className = "btn btn-primary"; fSub.type = "submit"; fSub.textContent = "Add";
-          fActs.append(fCan, fSub); fForm.append(fTitle, fUrl, fActs);
-          fCan.onclick = () => fForm.classList.remove("open");
-          fForm.onsubmit = (e) => {
-            e.preventDefault(); const url = normalizeUrl(fUrl.value);
-            if (url) { item.items.unshift({ type: "link", title: fTitle.value.trim() || url, url }); item.open = true; store.set("bookmarks", bookmarks); renderBookmarks(); }
+
+          const inlineForm = document.createElement("form");
+          inlineForm.className = "bm-inline-form" + (activeInlineFolderIdx === idx ? " open" : "");
+          inlineForm.innerHTML = `
+            <input class="input-box bm-inline-title" type="text" placeholder="Title (e.g. Docs)" required />
+            <input class="input-box bm-inline-url" type="text" placeholder="URL (e.g. https://...)" required />
+            <div class="actions">
+              <button class="btn bm-inline-cancel" type="button">Cancel</button>
+              <button class="btn btn-primary" type="submit">Add</button>
+            </div>
+          `;
+          inlineForm.querySelector(".bm-inline-cancel").onclick = () => {
+            activeInlineFolderIdx = null;
+            renderBookmarks();
           };
-          inner.appendChild(fForm);
-          addInFolderBtn.onclick = (e) => {
-            e.stopPropagation();
-            if (!box.classList.contains("open")) { item.open = true; store.set("bookmarks", bookmarks); box.classList.add("open"); }
-            if (fForm.classList.toggle("open")) fTitle.focus();
+          inlineForm.onsubmit = (e) => {
+            e.preventDefault();
+            const title = inlineForm.querySelector(".bm-inline-title").value.trim();
+            const url = normalizeUrl(inlineForm.querySelector(".bm-inline-url").value);
+            if (url) {
+              item.items.unshift({ type: "link", title: title || url, url });
+              item.open = true;
+              activeInlineFolderIdx = null;
+              store.set("bookmarks", bookmarks);
+              renderBookmarks();
+            }
           };
-          head.onclick = (e) => {
-            if (e.target.closest(".bm-folder-actions") || e.target.closest(".bm-grip")) return;
-            item.open = item.open === false; store.set("bookmarks", bookmarks); box.classList.toggle("open", item.open);
-          };
+          inner.appendChild(inlineForm);
+
           if (!item.items.length) {
-            const empty = document.createElement("div"); empty.className = "bm-empty"; empty.style.padding = "0.5rem";
-            empty.textContent = "Empty folder — click + or drag links here"; inner.appendChild(empty);
+            inner.insertAdjacentHTML("beforeend", `<div class="bm-empty" style="padding:0.5rem;">Empty folder</div>`);
           } else {
             item.items.forEach((sub, subIdx) => {
-              inner.appendChild(makeBookmarkRow(sub, () => { item.items.splice(subIdx, 1); store.set("bookmarks", bookmarks); renderBookmarks(); }));
+              inner.appendChild(makeBookmarkRow(sub, () => {
+                item.items.splice(subIdx, 1);
+                store.set("bookmarks", bookmarks);
+                renderBookmarks();
+              }));
             });
           }
-          body.appendChild(inner); box.append(head, body); attachBookmarkDrag(grip, box, true); listInner.appendChild(box);
+          body.appendChild(inner);
+          box.append(head, body);
+          bmList.appendChild(box);
         } else {
-          listInner.appendChild(makeBookmarkRow(item, () => { bookmarks.splice(idx, 1); store.set("bookmarks", bookmarks); renderBookmarks(); }));
+          bmList.appendChild(makeBookmarkRow(item, () => {
+            bookmarks.splice(idx, 1);
+            store.set("bookmarks", bookmarks);
+            renderBookmarks();
+          }));
         }
       });
     }
     renderBookmarks();
 
-    document.getElementById("bmToggleAdd").onclick = () => { bmFolderDrawer.classList.remove("open"); if (bmAddDrawer.classList.toggle("open")) document.getElementById("bmTitleInput").focus(); };
+    document.getElementById("bmToggleAdd").onclick = () => {
+      bmFolderDrawer.classList.remove("open");
+      const open = bmAddDrawer.classList.toggle("open");
+      if (open) document.getElementById("bmTitleInput").focus();
+    };
     document.getElementById("bmCancelAdd").onclick = () => bmAddDrawer.classList.remove("open");
     document.getElementById("bmAddForm").onsubmit = (e) => {
-      e.preventDefault(); const title = document.getElementById("bmTitleInput").value.trim(), url = normalizeUrl(document.getElementById("bmUrlInput").value);
-      if (url) { bookmarks.unshift({ type: "link", title: title || url, url }); store.set("bookmarks", bookmarks); renderBookmarks(); }
-      e.target.reset(); bmAddDrawer.classList.remove("open");
+      e.preventDefault();
+      const title = document.getElementById("bmTitleInput").value.trim();
+      const url = normalizeUrl(document.getElementById("bmUrlInput").value);
+      if (url) {
+        bookmarks.unshift({ type: "link", title: title || url, url });
+        store.set("bookmarks", bookmarks);
+        renderBookmarks();
+      }
+      e.target.reset();
+      bmAddDrawer.classList.remove("open");
     };
-    document.getElementById("bmToggleFolder").onclick = () => { bmAddDrawer.classList.remove("open"); if (bmFolderDrawer.classList.toggle("open")) document.getElementById("bmFolderNameInput").focus(); };
+
+    document.getElementById("bmToggleFolder").onclick = () => {
+      bmAddDrawer.classList.remove("open");
+      const open = bmFolderDrawer.classList.toggle("open");
+      if (open) document.getElementById("bmFolderNameInput").focus();
+    };
     document.getElementById("bmCancelFolder").onclick = () => bmFolderDrawer.classList.remove("open");
     document.getElementById("bmFolderForm").onsubmit = (e) => {
-      e.preventDefault(); const name = document.getElementById("bmFolderNameInput").value.trim();
-      if (name) { bookmarks.unshift({ type: "folder", name, open: false, items: [] }); store.set("bookmarks", bookmarks); renderBookmarks(); }
-      e.target.reset(); bmFolderDrawer.classList.remove("open");
+      e.preventDefault();
+      const name = document.getElementById("bmFolderNameInput").value.trim();
+      if (name) {
+        bookmarks.unshift({ type: "folder", name, open: true, items: [] });
+        store.set("bookmarks", bookmarks);
+        renderBookmarks();
+      }
+      e.target.reset();
+      bmFolderDrawer.classList.remove("open");
     };
+
     document.getElementById("bmExportBtn").onclick = () => {
       const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
-      const lines = bookmarks.map(item => item.type === "folder"
-        ? `    <DT><H3>${esc(item.name)}</H3>\n    <DL><p>\n${item.items.map(b => `        <DT><A HREF="${esc(b.url)}">${esc(b.title)}</A>`).join("\n")}\n    </DL><p>`
-        : `    <DT><A HREF="${esc(item.url)}">${esc(item.title)}</A>`).join("\n");
-      const blob = new Blob([`<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">\n<TITLE>Nyx Bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n${lines}\n</DL><p>\n`], { type: "text/html" });
-      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "nyx-bookmarks.html"; a.click(); URL.revokeObjectURL(a.href);
+      const lines = bookmarks.map(item => {
+        if (item.type === "folder") {
+          const inner = item.items.map(b => `        <DT><A HREF="${esc(b.url)}">${esc(b.title)}</A>`).join("\n");
+          return `    <DT><H3>${esc(item.name)}</H3>\n    <DL><p>\n${inner}\n    </DL><p>`;
+        }
+        return `    <DT><A HREF="${esc(item.url)}">${esc(item.title)}</A>`;
+      }).join("\n");
+      const html = `<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">\n<TITLE>Nyx Bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n${lines}\n</DL><p>\n`;
+      const blob = new Blob([html], { type: "text/html" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = "nyx-bookmarks.html"; a.click();
+      URL.revokeObjectURL(a.href);
     };
+
     document.getElementById("bmImportBtn").onclick = () => document.getElementById("bmImportFile").click();
     document.getElementById("bmImportFile").onchange = async (e) => {
       const file = e.target.files[0]; if (!file) return;
       const text = await file.text();
-      const doc = new DOMParser().parseFromString(text, "text/html");
-      const topLinks = [...doc.querySelectorAll("a[href]")], folderNodes = [...doc.querySelectorAll("dt > h3")], inFolders = new Set();
-      folderNodes.forEach(h3 => {
-        const dl = h3.parentElement.querySelector("dl"); if (!dl) return;
-        const sub = [...dl.querySelectorAll("a[href]")].map(a => { inFolders.add(a); return { type: "link", title: (a.textContent || a.href).trim(), url: a.getAttribute("href") }; }).filter(x => /^https?:\/\//i.test(x.url));
-        bookmarks.push({ type: "folder", name: h3.textContent.trim() || "Imported", open: false, items: sub });
-      });
-      topLinks.forEach(a => { if (!inFolders.has(a) && /^https?:\/\//i.test(a.getAttribute("href") || "")) bookmarks.push({ type: "link", title: (a.textContent || a.href).trim(), url: a.getAttribute("href") }); });
-      store.set("bookmarks", bookmarks); renderBookmarks(); e.target.value = "";
+      if (file.name.endsWith(".json")) {
+        try {
+          const parsed = JSON.parse(text);
+          if (Array.isArray(parsed)) {
+            parsed.forEach(x => {
+              if (x.type === "folder" && x.name) bookmarks.push(x);
+              else if (x.url) bookmarks.push({ type: "link", title: x.title || x.url, url: x.url });
+            });
+          }
+        } catch {}
+      } else {
+        const doc = new DOMParser().parseFromString(text, "text/html");
+        const topLinks = [...doc.querySelectorAll("a[href]")];
+        const folderNodes = [...doc.querySelectorAll("dt > h3")];
+        const inFolders = new Set();
+        folderNodes.forEach(h3 => {
+          const dl = h3.parentElement.querySelector("dl");
+          if (!dl) return;
+          const subLinks = [...dl.querySelectorAll("a[href]")].map(a => {
+            inFolders.add(a);
+            return { type: "link", title: (a.textContent || a.href).trim(), url: a.getAttribute("href") };
+          }).filter(x => /^https?:\/\//i.test(x.url));
+          bookmarks.push({ type: "folder", name: h3.textContent.trim() || "Imported", open: true, items: subLinks });
+        });
+        topLinks.forEach(a => {
+          if (!inFolders.has(a) && /^https?:\/\//i.test(a.getAttribute("href") || "")) {
+            bookmarks.push({ type: "link", title: (a.textContent || a.href).trim(), url: a.getAttribute("href") });
+          }
+        });
+      }
+      store.set("bookmarks", bookmarks);
+      renderBookmarks();
+      e.target.value = "";
     };
 
     document.getElementById("editModeBtn").onclick = (e) => {
       const active = document.body.classList.toggle("edit-pins");
-      e.target.classList.toggle("active", active); e.target.textContent = active ? "Done" : "Edit";
+      e.target.classList.toggle("active", active);
+      e.target.textContent = active ? "Done" : "Edit";
     };
     document.getElementById("cancelAdd").onclick = () => document.getElementById("addModal").classList.remove("open");
     document.getElementById("addForm").onsubmit = (e) => {
       e.preventDefault();
-      const label = document.getElementById("pinLabelInput").value.trim(), domain = cleanDomain(document.getElementById("domainInput").value);
+      const domain = cleanDomain(document.getElementById("domainInput").value);
+      const icon = document.getElementById("customIconInput").value.trim();
       if (domain) {
-        const entry = { domain, label };
+        const entry = { domain, icon };
         if (editingIndex !== null) pins[editingIndex] = entry; else pins.push(entry);
         store.set("pins", pins); renderPins();
       }
-      document.getElementById("pinLabelInput").value = ""; document.getElementById("domainInput").value = "";
+      document.getElementById("domainInput").value = "";
+      document.getElementById("customIconInput").value = "";
       document.getElementById("addModal").classList.remove("open");
     };
+
     const settingsModal = document.getElementById("settingsModal");
+    const topSettingsModal = document.getElementById("topSettingsModal");
     document.getElementById("openSettingsBtn").onclick = () => settingsModal.classList.add("open");
-    let toastTimer = null;
     document.getElementById("openTopSettingsBtn").onclick = () => {
-      if (location.protocol === "chrome:") window.location.href = "chrome://settings";
-      else { const t = document.getElementById("navToast"); t.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2000); }
+      if (location.protocol === "chrome:") {
+        window.location.href = "chrome://settings";
+      } else {
+        topSettingsModal.classList.add("open");
+      }
     };
-    [settingsModal, document.getElementById("addModal")].forEach(b => b.addEventListener("click", (e) => { if (e.target === b) b.classList.remove("open"); }));
+    document.getElementById("closeTopSettingsBtn").onclick = () => topSettingsModal.classList.remove("open");
+
+    [settingsModal, topSettingsModal, document.getElementById("addModal")].forEach(backdrop => {
+      backdrop.addEventListener("click", (e) => {
+        if (e.target === backdrop) backdrop.classList.remove("open");
+      });
+    });
+
     document.getElementById("themeToggle").onclick = (e) => {
-      theme = theme === "dark" ? "light" : "dark"; root.dataset.theme = theme; store.set("theme", theme);
+      theme = theme === "dark" ? "light" : "dark";
+      root.dataset.theme = theme; store.set("theme", theme);
       e.target.textContent = theme === "dark" ? "Dark" : "Light";
     };
-    showSearchToggle.onchange = (e) => { showSearchBar = e.target.checked; store.set("showSearchBar", showSearchBar); applyHomeVisibility(); };
-    showSettingsToggle.onchange = (e) => { showSettingsBtn = e.target.checked; store.set("showSettingsBtn", showSettingsBtn); applyHomeVisibility(); };
-    showBmToggle.onchange = (e) => { showBmBtn = e.target.checked; store.set("showBookmarksBtn", showBmBtn); applyHomeVisibility(); };
+    document.getElementById("showSettingsToggle").onchange = (e) => {
+      showSettingsBtn = e.target.checked; store.set("showSettingsBtn", showSettingsBtn);
+      document.getElementById("settingsCornerWrap").classList.toggle("is-hidden", !showSettingsBtn);
+    };
+    document.getElementById("showBmToggle").onchange = (e) => {
+      showBmBtn = e.target.checked; store.set("showBookmarksBtn", showBmBtn);
+      document.getElementById("bookmarksCornerWrap").classList.toggle("is-hidden", !showBmBtn);
+    };
     document.getElementById("blankToggle").onchange = (e) => {
       blankMode = e.target.checked; store.set("blankMode", blankMode);
-      if (blankMode) { document.body.classList.remove("edit-pins"); const eb = document.getElementById("editModeBtn"); eb.classList.remove("active"); eb.textContent = "Edit"; }
-      applyHomeVisibility();
+      document.body.classList.toggle("blank-mode", blankMode);
+      if (blankMode) {
+        document.body.classList.remove("edit-pins");
+        const eb = document.getElementById("editModeBtn");
+        eb.classList.remove("active");
+        eb.textContent = "Edit";
+      }
     };
-    document.getElementById("pickBgBtn").onclick = () => document.getElementById("bgFile").click();
+    document.getElementById("lowEndToggle").onchange = (e) => {
+      lowEnd = e.target.checked; store.set("lowEnd", lowEnd);
+      root.dataset.noAnim = lowEnd ? "1" : "0";
+    };
+    document.getElementById("extPwToggle").onchange = (e) => {
+      extPw = e.target.checked; store.set("extPwManager", extPw);
+    };
     document.getElementById("bgFile").onchange = (e) => {
       const file = e.target.files[0]; if (!file) return;
       const reader = new FileReader();
-      reader.onload = () => { store.set("bgImage", reader.result); document.body.style.backgroundImage = `url(${reader.result})`; document.body.classList.add("has-wallpaper"); };
+      reader.onload = () => {
+        store.set("bgImage", reader.result);
+        document.body.style.backgroundImage = `url(${reader.result})`;
+        document.body.classList.add("has-wallpaper");
+      };
       reader.readAsDataURL(file);
     };
-    document.getElementById("clearBgBtn").onclick = () => { store.set("bgImage", ""); document.body.style.backgroundImage = ""; document.body.classList.remove("has-wallpaper"); };
-    document.getElementById("saveSettingsBtn").onclick = () => { store.set("customUrl", document.getElementById("customUrlInput").value.trim()); settingsModal.classList.remove("open"); };
+    document.getElementById("clearBgBtn").onclick = () => {
+      store.set("bgImage", ""); document.body.style.backgroundImage = "";
+      document.body.classList.remove("has-wallpaper");
+    };
+    document.getElementById("saveSettingsBtn").onclick = () => {
+      store.set("customUrl", document.getElementById("customUrlInput").value.trim());
+      settingsModal.classList.remove("open");
+    };
   </script>
 </body>
 </html>
