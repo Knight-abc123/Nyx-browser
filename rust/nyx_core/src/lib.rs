@@ -1,0 +1,577 @@
+use adblock::engine::Engine;
+use adblock::lists::{FilterSet, ParseOptions};
+use adblock::request::Request;
+use keepass::db::{Entry, Group, Node};
+use keepass::{Database, DatabaseKey};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::ffi::{CStr, CString};
+use std::fs::{self, File};
+use std::io::Read;
+use std::os::raw::{c_char, c_int};
+use std::os::unix::fs::PermissionsExt;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex, Once, RwLock};
+use std::time::{Duration, SystemTime};
+use url::Url;
+
+static INIT_ONCE: Once = Once::new();
+static SHARED_ENGINE: RwLock<Option<Arc<Engine>>> = RwLock::new(None);
+static FLAGS: RwLock<Option<HashMap<String, bool>>> = RwLock::new(None);
+static TOR_CHILD: Mutex<Option<Child>> = Mutex::new(None);
+
+thread_local! {
+    static TLS_ENGINE: RefCell<Option<Arc<Engine>>> = const { RefCell::new(None) };
+}
+
+const BUILTIN_RULES: &str = r#"
+||doubleclick.net^
+||googlesyndication.com^
+||googleadservices.com^
+||google-analytics.com^
+||googletagmanager.com^
+||connect.facebook.net^
+||facebook.com/tr^
+||analytics.twitter.com^
+||ads-twitter.com^
+||bat.bing.com^
+||criteo.com^
+||criteo.net^
+||taboola.com^
+||outbrain.com^
+||pubmatic.com^
+||rubiconproject.com^
+||openx.net^
+||adnxs.com^
+||scorecardresearch.com^
+||quantserve.com^
+||hotjar.com^
+||mixpanel.com^
+||segment.io^
+||segment.com^
+||amplitude.com^
+||sentry.io^
+||clarity.ms^
+||tiktok.com/i18n/pixel^
+||ads.yahoo.com^
+||amazon-adsystem.com^
+||omtrdc.net^
+||demdex.net^
+||branch.io^
+||appsflyer.com^
+||adjust.com^
+||kochava.com^
+! Search AI-slop & chat widget suppression
+||duckduckgo.com/duckchat^$domain=duckduckgo.com
+||search.brave.com/api/summarizer^$domain=search.brave.com
+||search.brave.com/api/chat^$domain=search.brave.com
+"#;
+
+const SEARCH_DOMAINS: &[&str] = &[
+    "search.faresfares.org",
+    "duckduckgo.com",
+    "search.brave.com",
+    "startpage.com",
+];
+
+const AI_SLOP_SEARCH_HOSTS: &[&str] = &[
+    "duckchat",
+    "ai-overview",
+    "aisummarizer",
+    "slop-ai",
+    "perplexity-widget",
+    "folae",
+];
+
+const TRACKING_PARAMS: &[&str] = &[
+    "fbclid", "gclid", "gbraid", "wbraid", "dclid", "mc_eid", "mc_cid",
+    "igshid", "igsh", "yclid", "_hsenc", "_hsmi", "msclkid", "twclid",
+    "ttclid", "sc_cid", "wickedid", "vero_id", "mkt_tok", "oly_enc_id",
+    "oly_anon_id", "ref_src", "ref_url", "spm", "s_kwcid", "gs_lcrp",
+    "ei", "ved", "oq",
+];
+
+fn config_dir() -> PathBuf {
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+        .unwrap_or_else(|| PathBuf::from("/tmp"));
+    base.join("nyx-browser")
+}
+
+fn ensure_private_dir(p: &Path) {
+    let _ = fs::create_dir_all(p);
+    let _ = fs::set_permissions(p, fs::Permissions::from_mode(0o700));
+}
+
+fn adblock_dir() -> PathBuf {
+    config_dir().join("adblock")
+}
+
+fn default_flag(name: &str) -> bool {
+    match name {
+        "adblock_enabled" => true,
+        "search_ai_blocker" => true,
+        "onion_enabled" => false,
+        "tor_incognito_enabled" => false,
+        "fingerprint_protection" => true,
+        "jit_blocked" => true,
+        _ => true,
+    }
+}
+
+fn get_flag_internal(name: &str) -> bool {
+    if let Ok(guard) = FLAGS.try_read() {
+        if let Some(ref map) = *guard {
+            if let Some(&v) = map.get(name) {
+                return v;
+            }
+        }
+    }
+    default_flag(name)
+}
+
+fn ureq_download_text(url: &str, dst: &Path) -> bool {
+    let agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(20)))
+        .build()
+        .new_agent();
+    let Ok(resp) = agent.get(url).header("User-Agent", "Nyx-Browser/1.0").call() else {
+        return false;
+    };
+    let mut body = String::new();
+    if resp.into_body().into_reader().take(25 * 1024 * 1024).read_to_string(&mut body).is_err() {
+        return false;
+    }
+    if body.trim().is_empty() {
+        return false;
+    }
+    let tmp = dst.with_extension("tmp");
+    if fs::write(&tmp, body.as_bytes()).is_err() {
+        let _ = fs::remove_file(&tmp);
+        return false;
+    }
+    fs::rename(&tmp, dst).is_ok()
+}
+
+fn load_and_compile_engine() {
+    let dir = adblock_dir();
+    ensure_private_dir(&dir);
+    let bin_path = dir.join("engine.bin");
+
+    if let Ok(bytes) = fs::read(&bin_path) {
+        if !bytes.is_empty() {
+            let mut probe = Engine::default();
+            if probe.deserialize(&bytes).is_ok() {
+                if let Ok(mut guard) = SHARED_ENGINE.write() {
+                    *guard = Some(Arc::new(probe));
+                }
+                return;
+            }
+        }
+    }
+
+    let mut filter_set = FilterSet::new(false);
+    filter_set.add_filter_list(BUILTIN_RULES.to_string(), ParseOptions::default());
+
+    if let Ok(entries) = fs::read_dir(&dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) == Some("txt") {
+                if let Ok(content) = fs::read_to_string(&path) {
+                    filter_set.add_filter_list(content, ParseOptions::default());
+                }
+            }
+        }
+    }
+
+    let engine = Engine::new_with_filter_set(filter_set);
+    let serialized = engine.serialize();
+    let _ = fs::write(&bin_path, &serialized);
+
+    if let Ok(mut guard) = SHARED_ENGINE.write() {
+        *guard = Some(Arc::new(engine));
+    }
+}
+
+fn refresh_lists_if_stale(force: bool) {
+    let dir = adblock_dir();
+    ensure_private_dir(&dir);
+    let stamp = dir.join(".last_update");
+    if !force {
+        let stale = fs::metadata(&stamp)
+            .and_then(|m| m.modified())
+            .map(|t| SystemTime::now().duration_since(t).unwrap_or_default() > Duration::from_secs(86400))
+            .unwrap_or(true);
+        if !stale {
+            return;
+        }
+    }
+
+    let lists = [
+        ("easylist.txt", "https://easylist.to/easylist/easylist.txt"),
+        ("easyprivacy.txt", "https://easylist.to/easylist/easyprivacy.txt"),
+        ("ubo_filters.txt", "https://ublockorigin.github.io/uAssets/filters/filters.txt"),
+        ("ubo_privacy.txt", "https://ublockorigin.github.io/uAssets/filters/privacy.txt"),
+    ];
+    let mut updated = false;
+    for (name, url) in lists {
+        if ureq_download_text(url, &dir.join(name)) {
+            updated = true;
+        }
+    }
+    if updated {
+        let _ = fs::write(&stamp, b"ok");
+        let _ = fs::remove_file(dir.join("engine.bin"));
+        load_and_compile_engine();
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_core_init() {
+    let _ = catch_unwind(|| {
+        INIT_ONCE.call_once(|| {
+            std::thread::spawn(|| {
+                load_and_compile_engine();
+                refresh_lists_if_stale(false);
+            });
+        });
+    });
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_core_reload_adblock() {
+    let _ = catch_unwind(|| {
+        std::thread::spawn(|| {
+            refresh_lists_if_stale(true);
+        });
+    });
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_set_flag(name_ptr: *const c_char, val: c_int) {
+    let _ = catch_unwind(|| {
+        if name_ptr.is_null() {
+            return;
+        }
+        let name = unsafe { CStr::from_ptr(name_ptr) }.to_string_lossy().into_owned();
+        if let Ok(mut guard) = FLAGS.write() {
+            let map = guard.get_or_insert_with(HashMap::new);
+            map.insert(name, val != 0);
+        }
+    });
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_get_flag(name_ptr: *const c_char) -> c_int {
+    catch_unwind(|| {
+        if name_ptr.is_null() {
+            return 0;
+        }
+        let name = unsafe { CStr::from_ptr(name_ptr) }.to_string_lossy();
+        if get_flag_internal(&name) { 1 } else { 0 }
+    })
+    .unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_start_tor(exe_dir_ptr: *const c_char) -> c_int {
+    catch_unwind(|| {
+        let Ok(mut guard) = TOR_CHILD.lock() else {
+            return 0;
+        };
+        if let Some(ref mut ch) = *guard {
+            if matches!(ch.try_wait(), Ok(None)) {
+                return 1;
+            }
+        }
+
+        let mut candidates: Vec<PathBuf> = Vec::new();
+        if !exe_dir_ptr.is_null() {
+            let dir = unsafe { CStr::from_ptr(exe_dir_ptr) }.to_string_lossy();
+            candidates.push(PathBuf::from(dir.as_ref()).join("nyx-arti"));
+        }
+        if let Some(home) = std::env::var_os("HOME") {
+            candidates.push(PathBuf::from(&home).join("Nyx-browser/rust/arti_out/bin/arti"));
+            candidates.push(PathBuf::from(&home).join(".cargo/bin/arti"));
+        }
+        candidates.push(PathBuf::from("arti"));
+
+        // Strict 0700 dirs so arti passes its own filesystem permission checks cleanly
+        let cfg = config_dir();
+        let state_dir = cfg.join("arti-state");
+        let cache_dir = cfg.join("arti-cache");
+        ensure_private_dir(&cfg);
+        ensure_private_dir(&state_dir);
+        ensure_private_dir(&cache_dir);
+
+        for bin in candidates {
+            if bin.as_os_str() != "arti" && !bin.exists() {
+                continue;
+            }
+            if let Ok(child) = Command::new(&bin)
+                .args([
+                    "proxy",
+                    "-p", "9150",
+                    "-d", "9153",
+                    "-o", &format!("storage.state_dir={:?}", state_dir),
+                    "-o", &format!("storage.cache_dir={:?}", cache_dir),
+                ])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+            {
+                *guard = Some(child);
+                return 1;
+            }
+        }
+        0
+    })
+    .unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_stop_tor() {
+    let _ = catch_unwind(|| {
+        if let Ok(mut guard) = TOR_CHILD.lock() {
+            if let Some(mut ch) = guard.take() {
+                let _ = ch.kill();
+                let _ = ch.wait();
+            }
+        }
+    });
+}
+
+fn resource_type_str(rt: c_int) -> &'static str {
+    match rt {
+        0 => "document",
+        1 => "subdocument",
+        2 => "stylesheet",
+        3 => "script",
+        4 => "image",
+        5 => "font",
+        6 => "object",
+        7 => "media",
+        13 => "xhr",
+        14 => "ping",
+        16 => "websocket",
+        _ => "other",
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_adblock_check_url(
+    url_ptr: *const c_char,
+    source_ptr: *const c_char,
+    resource_type: c_int,
+    method_ptr: *const c_char,
+) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if url_ptr.is_null() {
+            return 0;
+        }
+        nyx_core_init();
+
+        let url = unsafe { CStr::from_ptr(url_ptr) }.to_string_lossy();
+        let source = if source_ptr.is_null() {
+            String::new()
+        } else {
+            unsafe { CStr::from_ptr(source_ptr) }.to_string_lossy().into_owned()
+        };
+
+        if get_flag_internal("search_ai_blocker")
+            && !source.is_empty()
+            && SEARCH_DOMAINS.iter().any(|d| source.contains(d))
+        {
+            let lower = url.to_ascii_lowercase();
+            if AI_SLOP_SEARCH_HOSTS.iter().any(|h| lower.contains(h)) {
+                return 1;
+            }
+        }
+
+        if !get_flag_internal("adblock_enabled") {
+            return 0;
+        }
+
+        let method = if method_ptr.is_null() {
+            "GET".to_string()
+        } else {
+            unsafe { CStr::from_ptr(method_ptr) }.to_string_lossy().into_owned()
+        };
+        let eff_source = if source.is_empty() { url.as_ref() } else { source.as_str() };
+        let rtype = resource_type_str(resource_type);
+
+        let maybe_engine = TLS_ENGINE.with(|cell| {
+            let mut slot = cell.borrow_mut();
+            if slot.is_none() {
+                if let Ok(guard) = SHARED_ENGINE.try_read() {
+                    if let Some(ref eng) = *guard {
+                        *slot = Some(Arc::clone(eng));
+                    }
+                }
+            }
+            slot.clone()
+        });
+
+        if let Some(engine) = maybe_engine {
+            if let Ok(req) = Request::new(url.as_ref(), eff_source, rtype, &method) {
+                let res = engine.check_network_request(&req);
+                if res.filter.is_some() && res.exception.is_none() {
+                    return 1;
+                }
+            }
+        }
+        0
+    }))
+    .unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_strip_tracking_params(url_ptr: *const c_char) -> *mut c_char {
+    catch_unwind(AssertUnwindSafe(|| {
+        if url_ptr.is_null() {
+            return std::ptr::null_mut();
+        }
+        let raw = unsafe { CStr::from_ptr(url_ptr) }.to_string_lossy();
+        let Ok(mut parsed) = Url::parse(&raw) else {
+            return std::ptr::null_mut();
+        };
+        if parsed.query().is_none() {
+            return std::ptr::null_mut();
+        }
+
+        let orig: Vec<(String, String)> = parsed
+            .query_pairs()
+            .map(|(k, v)| (k.into_owned(), v.into_owned()))
+            .collect();
+        let kept: Vec<(String, String)> = orig
+            .iter()
+            .filter(|(k, _)| {
+                let kl = k.to_ascii_lowercase();
+                !kl.starts_with("utm_") && !TRACKING_PARAMS.contains(&kl.as_str())
+            })
+            .cloned()
+            .collect();
+
+        if kept.len() == orig.len() {
+            return std::ptr::null_mut();
+        }
+
+        if kept.is_empty() {
+            parsed.set_query(None);
+        } else {
+            let mut pairs = parsed.query_pairs_mut();
+            pairs.clear();
+            for (k, v) in kept {
+                pairs.append_pair(&k, &v);
+            }
+        }
+
+        CString::new(parsed.as_str())
+            .map(|c| c.into_raw())
+            .unwrap_or(std::ptr::null_mut())
+    }))
+    .unwrap_or(std::ptr::null_mut())
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_free_string(ptr: *mut c_char) {
+    let _ = catch_unwind(|| {
+        if !ptr.is_null() {
+            unsafe {
+                let _ = CString::from_raw(ptr);
+            }
+        }
+    });
+}
+
+fn kdbx_path() -> PathBuf {
+    let cfg = config_dir();
+    ensure_private_dir(&cfg);
+    cfg.join("vault.kdbx")
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_kdbx_save_entry(
+    url_ptr: *const c_char,
+    user_ptr: *const c_char,
+    pass_ptr: *const c_char,
+    key_ptr: *const c_char,
+) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if url_ptr.is_null() || pass_ptr.is_null() || key_ptr.is_null() {
+            return 0;
+        }
+        let url = unsafe { CStr::from_ptr(url_ptr) }.to_string_lossy();
+        let user = if user_ptr.is_null() { "" } else { unsafe { CStr::from_ptr(user_ptr) }.to_str().unwrap_or("") };
+        let pass = unsafe { CStr::from_ptr(pass_ptr) }.to_string_lossy();
+        let master_pass = unsafe { CStr::from_ptr(key_ptr) }.to_string_lossy();
+
+        let path = kdbx_path();
+        let key = DatabaseKey::new().with_password(&master_pass);
+
+        let mut db = if path.exists() {
+            let Ok(mut file) = File::open(&path) else { return 0; };
+            let Ok(db) = Database::open(&mut file, &key) else { return 0; };
+            db
+        } else {
+            let mut db = Database::new(Default::default());
+            db.root.name = "Nyx Vault".to_string();
+            db
+        };
+
+        let mut entry = Entry::new();
+        entry.fields.insert("Title".into(), url.as_ref().into());
+        entry.fields.insert("UserName".into(), user.into());
+        entry.fields.insert("Password".into(), pass.as_ref().into());
+        entry.fields.insert("URL".into(), url.as_ref().into());
+        db.root.children.push(Node::Entry(entry));
+
+        let Ok(mut out_file) = File::create(&path) else { return 0; };
+        let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o600));
+        if db.save(&mut out_file, &key).is_ok() { 1 } else { 0 }
+    }))
+    .unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_kdbx_list_entries(key_ptr: *const c_char) -> *mut c_char {
+    catch_unwind(AssertUnwindSafe(|| {
+        if key_ptr.is_null() {
+            return std::ptr::null_mut();
+        }
+        let master_pass = unsafe { CStr::from_ptr(key_ptr) }.to_string_lossy();
+        let path = kdbx_path();
+        if !path.exists() {
+            return CString::new("[]").unwrap().into_raw();
+        }
+
+        let key = DatabaseKey::new().with_password(&master_pass);
+        let Ok(mut file) = File::open(&path) else { return std::ptr::null_mut(); };
+        let Ok(db) = Database::open(&mut file, &key) else { return std::ptr::null_mut(); };
+
+        let mut list: Vec<HashMap<String, String>> = Vec::new();
+        fn collect_entries(group: &Group, list: &mut Vec<HashMap<String, String>>) {
+            for node in &group.children {
+                match node {
+                    Node::Entry(e) => {
+                        let mut item = HashMap::new();
+                        item.insert("title".to_string(), e.get_title().unwrap_or("").to_string());
+                        item.insert("username".to_string(), e.get_username().unwrap_or("").to_string());
+                        item.insert("password".to_string(), e.get_password().unwrap_or("").to_string());
+                        list.push(item);
+                    }
+                    Node::Group(g) => collect_entries(g, list),
+                }
+            }
+        }
+        collect_entries(&db.root, &mut list);
+
+        let json = serde_json::to_string(&list).unwrap_or_else(|_| "[]".to_string());
+        CString::new(json).map(|c| c.into_raw()).unwrap_or(std::ptr::null_mut())
+    }))
+    .unwrap_or(std::ptr::null_mut())
+}
