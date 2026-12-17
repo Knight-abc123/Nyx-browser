@@ -174,7 +174,7 @@
 
     /* Corner Controls + Button Reactions */
     .top-right-actions { position: fixed; top: max(0.85rem, env(safe-area-inset-top)); right: max(0.85rem, env(safe-area-inset-right)); z-index: 20; }
-    .top-right-actions.is-hidden, .bottom-left-actions.is-hidden { display: none; }
+    .top-right-actions.is-hidden, .bottom-left-actions.is-hidden, .nyx-home-search-wrap.is-hidden { display: none; }
 
     .icon-circle-btn {
       width: 2.45rem; height: 2.45rem; border-radius: 50%;
@@ -458,6 +458,13 @@
           <span class="toggle-slider"></span>
         </label>
       </div>
+      <div class="row-between" id="showSearchRow">
+        <span>Show search bar</span>
+        <label class="toggle-switch">
+          <input id="showSearchToggle" type="checkbox" checked />
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
       <div class="row-between" id="showSettingsRow">
         <span>Show Settings button</span>
         <label class="toggle-switch">
@@ -570,7 +577,10 @@
 
     let blankMode = store.get("blankMode", false);
     let showBmBtn = store.get("showBookmarksBtn", true);
+    let showSearchBar = store.get("showSearchBar", true);
     let showSettingsBtn = store.get("showSettingsBtn", true);
+    const showSearchToggle = document.getElementById("showSearchToggle");
+    const showSearchRow = document.getElementById("showSearchRow");
     const showSettingsToggle = document.getElementById("showSettingsToggle");
     const showBmToggle = document.getElementById("showBmToggle");
     const showSettingsRow = document.getElementById("showSettingsRow");
@@ -580,15 +590,17 @@
       document.body.classList.toggle("blank-mode", blankMode);
       document.getElementById("blankToggle").checked = blankMode;
       if (blankMode) {
-        showSettingsToggle.checked = false; showBmToggle.checked = false;
-        showSettingsToggle.disabled = true; showBmToggle.disabled = true;
-        showSettingsRow.classList.add("is-disabled"); showBmRow.classList.add("is-disabled");
+        showSearchToggle.checked = false; showSettingsToggle.checked = false; showBmToggle.checked = false;
+        showSearchToggle.disabled = true; showSettingsToggle.disabled = true; showBmToggle.disabled = true;
+        showSearchRow.classList.add("is-disabled"); showSettingsRow.classList.add("is-disabled"); showBmRow.classList.add("is-disabled");
+        document.getElementById("nyxHomeSearchForm").classList.add("is-hidden");
         document.getElementById("settingsCornerWrap").classList.add("is-hidden");
         document.getElementById("bookmarksCornerWrap").classList.add("is-hidden");
       } else {
-        showSettingsToggle.disabled = false; showBmToggle.disabled = false;
-        showSettingsRow.classList.remove("is-disabled"); showBmRow.classList.remove("is-disabled");
-        showSettingsToggle.checked = showSettingsBtn; showBmToggle.checked = showBmBtn;
+        showSearchToggle.disabled = false; showSettingsToggle.disabled = false; showBmToggle.disabled = false;
+        showSearchRow.classList.remove("is-disabled"); showSettingsRow.classList.remove("is-disabled"); showBmRow.classList.remove("is-disabled");
+        showSearchToggle.checked = showSearchBar; showSettingsToggle.checked = showSettingsBtn; showBmToggle.checked = showBmBtn;
+        document.getElementById("nyxHomeSearchForm").classList.toggle("is-hidden", !showSearchBar);
         document.getElementById("settingsCornerWrap").classList.toggle("is-hidden", !showSettingsBtn);
         document.getElementById("bookmarksCornerWrap").classList.toggle("is-hidden", !showBmBtn);
       }
@@ -996,6 +1008,7 @@
       theme = theme === "dark" ? "light" : "dark"; root.dataset.theme = theme; store.set("theme", theme);
       e.target.textContent = theme === "dark" ? "Dark" : "Light";
     };
+    showSearchToggle.onchange = (e) => { showSearchBar = e.target.checked; store.set("showSearchBar", showSearchBar); applyHomeVisibility(); };
     showSettingsToggle.onchange = (e) => { showSettingsBtn = e.target.checked; store.set("showSettingsBtn", showSettingsBtn); applyHomeVisibility(); };
     showBmToggle.onchange = (e) => { showBmBtn = e.target.checked; store.set("showBookmarksBtn", showBmBtn); applyHomeVisibility(); };
     document.getElementById("blankToggle").onchange = (e) => {
