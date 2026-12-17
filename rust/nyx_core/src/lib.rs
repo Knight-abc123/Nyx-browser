@@ -1,7 +1,7 @@
 use adblock::engine::Engine;
 use adblock::lists::{FilterSet, ParseOptions};
 use adblock::request::Request;
-use keepass::db::{Entry, Group, Node};
+use keepass::db::GroupRef;
 use keepass::{Database, DatabaseKey};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -13,17 +13,17 @@ use std::os::unix::fs::PermissionsExt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::{Arc, Mutex, Once, RwLock};
+use std::sync::{Mutex, Once, RwLock};
 use std::time::{Duration, SystemTime};
 use url::Url;
 
 static INIT_ONCE: Once = Once::new();
-static SHARED_ENGINE: RwLock<Option<Arc<Engine>>> = RwLock::new(None);
+static ENGINE_BYTES: RwLock<(u64, Vec<u8>)> = RwLock::new((0, Vec::new()));
 static FLAGS: RwLock<Option<HashMap<String, bool>>> = RwLock::new(None);
 static TOR_CHILD: Mutex<Option<Child>> = Mutex::new(None);
 
 thread_local! {
-    static TLS_ENGINE: RefCell<Option<Arc<Engine>>> = const { RefCell::new(None) };
+    static TLS_ENGINE: RefCell<(u64, Option<Engine>)> = const { RefCell::new((0, None)) };
 }
 
 const BUILTIN_RULES: &str = r#"
@@ -165,8 +165,9 @@ fn load_and_compile_engine() {
         if !bytes.is_empty() {
             let mut probe = Engine::default();
             if probe.deserialize(&bytes).is_ok() {
-                if let Ok(mut guard) = SHARED_ENGINE.write() {
-                    *guard = Some(Arc::new(probe));
+                if let Ok(mut guard) = ENGINE_BYTES.write() {
+                    guard.0 = guard.0.wrapping_add(1);
+                    guard.1 = bytes;
                 }
                 return;
             }
@@ -191,8 +192,9 @@ fn load_and_compile_engine() {
     let serialized = engine.serialize();
     let _ = fs::write(&bin_path, &serialized);
 
-    if let Ok(mut guard) = SHARED_ENGINE.write() {
-        *guard = Some(Arc::new(engine));
+    if let Ok(mut guard) = ENGINE_BYTES.write() {
+        guard.0 = guard.0.wrapping_add(1);
+        guard.1 = serialized;
     }
 }
 
@@ -299,7 +301,6 @@ pub extern "C" fn nyx_start_tor(exe_dir_ptr: *const c_char) -> c_int {
         }
         candidates.push(PathBuf::from("arti"));
 
-        // Strict 0700 dirs so arti passes its own filesystem permission checks cleanly
         let cfg = config_dir();
         let state_dir = cfg.join("arti-state");
         let cache_dir = cfg.join("arti-cache");
@@ -404,27 +405,27 @@ pub extern "C" fn nyx_adblock_check_url(
         let eff_source = if source.is_empty() { url.as_ref() } else { source.as_str() };
         let rtype = resource_type_str(resource_type);
 
-        let maybe_engine = TLS_ENGINE.with(|cell| {
+        TLS_ENGINE.with(|cell| {
             let mut slot = cell.borrow_mut();
-            if slot.is_none() {
-                if let Ok(guard) = SHARED_ENGINE.try_read() {
-                    if let Some(ref eng) = *guard {
-                        *slot = Some(Arc::clone(eng));
+            if let Ok(guard) = ENGINE_BYTES.try_read() {
+                if guard.0 != 0 && slot.0 != guard.0 && !guard.1.is_empty() {
+                    let mut eng = Engine::default();
+                    if eng.deserialize(&guard.1).is_ok() {
+                        slot.1 = Some(eng);
+                        slot.0 = guard.0;
                     }
                 }
             }
-            slot.clone()
-        });
-
-        if let Some(engine) = maybe_engine {
-            if let Ok(req) = Request::new(url.as_ref(), eff_source, rtype, &method) {
-                let res = engine.check_network_request(&req);
-                if res.filter.is_some() && res.exception.is_none() {
-                    return 1;
+            if let Some(ref engine) = slot.1 {
+                if let Ok(req) = Request::new(url.as_ref(), eff_source, rtype, &method) {
+                    let res = engine.check_network_request(&req);
+                    if res.filter.is_some() && res.exception.is_none() {
+                        return 1;
+                    }
                 }
             }
-        }
-        0
+            0
+        })
     }))
     .unwrap_or(0)
 }
@@ -511,28 +512,30 @@ pub extern "C" fn nyx_kdbx_save_entry(
         let master_pass = unsafe { CStr::from_ptr(key_ptr) }.to_string_lossy();
 
         let path = kdbx_path();
-        let key = DatabaseKey::new().with_password(&master_pass);
-
         let mut db = if path.exists() {
             let Ok(mut file) = File::open(&path) else { return 0; };
-            let Ok(db) = Database::open(&mut file, &key) else { return 0; };
+            let key = DatabaseKey::new().with_password(&master_pass);
+            let Ok(db) = Database::open(&mut file, key) else { return 0; };
             db
         } else {
-            let mut db = Database::new(Default::default());
-            db.root.name = "Nyx Vault".to_string();
+            let mut db = Database::new();
+            db.meta.database_name = Some("Nyx Vault".to_string());
             db
         };
 
-        let mut entry = Entry::new();
-        entry.fields.insert("Title".into(), url.as_ref().into());
-        entry.fields.insert("UserName".into(), user.into());
-        entry.fields.insert("Password".into(), pass.as_ref().into());
-        entry.fields.insert("URL".into(), url.as_ref().into());
-        db.root.children.push(Node::Entry(entry));
+        {
+            let mut root = db.root_mut();
+            let mut entry = root.add_entry();
+            entry.set_unprotected("Title", url.as_ref());
+            entry.set_unprotected("UserName", user);
+            entry.set_protected("Password", pass.as_ref());
+            entry.set_unprotected("URL", url.as_ref());
+        }
 
         let Ok(mut out_file) = File::create(&path) else { return 0; };
         let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o600));
-        if db.save(&mut out_file, &key).is_ok() { 1 } else { 0 }
+        let save_key = DatabaseKey::new().with_password(&master_pass);
+        if db.save(&mut out_file, save_key).is_ok() { 1 } else { 0 }
     }))
     .unwrap_or(0)
 }
@@ -551,24 +554,23 @@ pub extern "C" fn nyx_kdbx_list_entries(key_ptr: *const c_char) -> *mut c_char {
 
         let key = DatabaseKey::new().with_password(&master_pass);
         let Ok(mut file) = File::open(&path) else { return std::ptr::null_mut(); };
-        let Ok(db) = Database::open(&mut file, &key) else { return std::ptr::null_mut(); };
+        let Ok(db) = Database::open(&mut file, key) else { return std::ptr::null_mut(); };
 
         let mut list: Vec<HashMap<String, String>> = Vec::new();
-        fn collect_entries(group: &Group, list: &mut Vec<HashMap<String, String>>) {
-            for node in &group.children {
-                match node {
-                    Node::Entry(e) => {
-                        let mut item = HashMap::new();
-                        item.insert("title".to_string(), e.get_title().unwrap_or("").to_string());
-                        item.insert("username".to_string(), e.get_username().unwrap_or("").to_string());
-                        item.insert("password".to_string(), e.get_password().unwrap_or("").to_string());
-                        list.push(item);
-                    }
-                    Node::Group(g) => collect_entries(g, list),
-                }
+        fn collect_entries(group: GroupRef<'_>, list: &mut Vec<HashMap<String, String>>) {
+            for e in group.entries() {
+                let mut item = HashMap::new();
+                item.insert("title".to_string(), e.get_title().unwrap_or("").to_string());
+                item.insert("username".to_string(), e.get_username().unwrap_or("").to_string());
+                item.insert("password".to_string(), e.get_password().unwrap_or("").to_string());
+                item.insert("url".to_string(), e.get_url().unwrap_or("").to_string());
+                list.push(item);
+            }
+            for sub in group.groups() {
+                collect_entries(sub, list);
             }
         }
-        collect_entries(&db.root, &mut list);
+        collect_entries(db.root(), &mut list);
 
         let json = serde_json::to_string(&list).unwrap_or_else(|_| "[]".to_string());
         CString::new(json).map(|c| c.into_raw()).unwrap_or(std::ptr::null_mut())
