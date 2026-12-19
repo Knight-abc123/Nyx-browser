@@ -1,15 +1,19 @@
-use adblock::engine::Engine;
+mod p2p_sync;
+
 use adblock::lists::{FilterSet, ParseOptions};
 use adblock::request::Request;
+use adblock::Engine;
+use std::cell::RefCell;
+use std::sync::atomic::{AtomicU64, Ordering};
 use keepass::db::GroupRef;
 use keepass::{Database, DatabaseKey};
 use serde::{Deserialize, Serialize};
-use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ffi::{CStr, CString};
 use std::fs::{self, File};
 use std::io::Read;
 use std::os::raw::{c_char, c_int};
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
@@ -19,57 +23,21 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use url::Url;
 
 static INIT_ONCE: Once = Once::new();
-static ENGINE_BYTES: RwLock<(u64, Vec<u8>)> = RwLock::new((0, Vec::new()));
 static FLAGS: RwLock<Option<HashMap<String, bool>>> = RwLock::new(None);
 static TOR_CHILD: Mutex<Option<Child>> = Mutex::new(None);
+static ADBLOCK_BYTES: RwLock<(u64, Vec<u8>)> = RwLock::new((0, Vec::new()));
+static ADBLOCK_RULE_COUNT: AtomicU64 = AtomicU64::new(0);
+static BLOCKED_COUNTER: AtomicU64 = AtomicU64::new(0);
+static RECENT_BLOCKED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 thread_local! {
-    static TLS_ENGINE: RefCell<(u64, Option<Engine>)> = const { RefCell::new((0, None)) };
+    static LOCAL_ADBLOCK: RefCell<Option<(u64, Engine)>> = const { RefCell::new(None) };
 }
 
-const BUILTIN_RULES: &str = r#"
-||doubleclick.net^
-||googlesyndication.com^
-||googleadservices.com^
-||google-analytics.com^
-||googletagmanager.com^
-||connect.facebook.net^
-||facebook.com/tr^
-||analytics.twitter.com^
-||ads-twitter.com^
-||bat.bing.com^
-||criteo.com^
-||criteo.net^
-||taboola.com^
-||outbrain.com^
-||pubmatic.com^
-||rubiconproject.com^
-||openx.net^
-||adnxs.com^
-||scorecardresearch.com^
-||quantserve.com^
-||hotjar.com^
-||mixpanel.com^
-||segment.io^
-||segment.com^
-||amplitude.com^
-||sentry.io^
-||clarity.ms^
-||tiktok.com/i18n/pixel^
-||ads.yahoo.com^
-||amazon-adsystem.com^
-||omtrdc.net^
-||demdex.net^
-||branch.io^
-||appsflyer.com^
-||adjust.com^
-||kochava.com^
-! Search AI-slop & chat widget suppression
-||duckduckgo.com/duckchat^$domain=duckduckgo.com
-||search.brave.com/api/summarizer^$domain=search.brave.com
-||search.brave.com/api/chat^$domain=search.brave.com
-"#;
 
+
+
+#[allow(dead_code)]
 const SEARCH_DOMAINS: &[&str] = &[
     "search.faresfares.org",
     "duckduckgo.com",
@@ -77,6 +45,7 @@ const SEARCH_DOMAINS: &[&str] = &[
     "startpage.com",
 ];
 
+#[allow(dead_code)]
 const AI_SLOP_SEARCH_HOSTS: &[&str] = &[
     "duckchat",
     "ai-overview",
@@ -87,29 +56,29 @@ const AI_SLOP_SEARCH_HOSTS: &[&str] = &[
 ];
 
 const TRACKING_PARAMS: &[&str] = &[
-    "fbclid", "gclid", "gbraid", "wbraid", "dclid", "mc_eid", "mc_cid",
+    "__s", "fbclid", "gclid", "gbraid", "wbraid", "dclid", "mc_eid", "mc_cid",
     "igshid", "igsh", "yclid", "_hsenc", "_hsmi", "msclkid", "twclid",
     "ttclid", "sc_cid", "wickedid", "vero_id", "mkt_tok", "oly_enc_id",
     "oly_anon_id", "ref_src", "ref_url", "spm", "s_kwcid", "gs_lcrp",
-    "ei", "ved", "oq",
+    "ved", "oq",
 ];
 
 fn config_dir() -> PathBuf {
     let base = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
+        .or_else(|| std::env::var_os("APPDATA").map(PathBuf::from))
+        .or_else(|| std::env::var_os("LOCALAPPDATA").map(PathBuf::from))
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-        .unwrap_or_else(|| PathBuf::from("/tmp"));
+        .unwrap_or_else(std::env::temp_dir);
     base.join("nyx-browser")
 }
 
 fn ensure_private_dir(p: &Path) {
     let _ = fs::create_dir_all(p);
+    #[cfg(unix)]
     let _ = fs::set_permissions(p, fs::Permissions::from_mode(0o700));
 }
 
-fn adblock_dir() -> PathBuf {
-    config_dir().join("adblock")
-}
 
 fn playlist_dir() -> PathBuf {
     config_dir().join("playlist")
@@ -146,6 +115,7 @@ fn ureq_agent() -> ureq::Agent {
         .new_agent()
 }
 
+#[allow(dead_code)]
 fn ureq_download_text(url: &str, dst: &Path) -> bool {
     let Ok(resp) = ureq_agent().get(url).header("User-Agent", "Nyx-Browser/1.0").call() else {
         return false;
@@ -165,78 +135,198 @@ fn ureq_download_text(url: &str, dst: &Path) -> bool {
     fs::rename(&tmp, dst).is_ok()
 }
 
-fn load_and_compile_engine() {
-    let dir = adblock_dir();
-    ensure_private_dir(&dir);
-    let bin_path = dir.join("engine.bin");
 
-    if let Ok(bytes) = fs::read(&bin_path) {
-        if !bytes.is_empty() {
-            let mut probe = Engine::default();
-            if probe.deserialize(&bytes).is_ok() {
-                if let Ok(mut guard) = ENGINE_BYTES.write() {
-                    guard.0 = guard.0.wrapping_add(1);
-                    guard.1 = bytes;
-                }
-                return;
-            }
-        }
-    }
 
+
+
+
+const BASELINE_ADBLOCK_RULES: &str = r#"
+||doubleclick.net^
+||google-analytics.com^
+||googletagmanager.com^
+||googletagservices.com^
+||googlesyndication.com^
+||googleadservices.com^
+||adservice.google.com^
+||pagead2.googlesyndication.com^
+||connect.facebook.net^
+||pixel.facebook.com^
+||an.facebook.com^
+||ads.twitter.com^
+||analytics.twitter.com^
+||static.ads-twitter.com^
+||ads.linkedin.com^
+||px.ads.linkedin.com^
+||snap.licdn.com^
+||amazon-adsystem.com^
+||scorecardresearch.com^
+||quantserve.com^
+||criteo.com^
+||criteo.net^
+||taboola.com^
+||outbrain.com^
+||adnxs.com^
+||pubmatic.com^
+||rubiconproject.com^
+||openx.net^
+||casalemedia.com^
+||demdex.net^
+||omtrdc.net^
+||2o7.net^
+||newrelic.com^
+||nr-data.net^
+||hotjar.com^
+||clarity.ms^
+||mixpanel.com^
+||segment.io^
+||segment.com^
+||amplitude.com^
+||sentry.io^$third-party
+||bugsnag.com^
+||chartbeat.com^
+||optimizely.com^
+||branch.io^
+||appsflyer.com^
+||adjust.com^
+||kochava.com^
+||tiktokv.com^
+||analytics.tiktok.com^
+||mc.yandex.ru^
+||an.yandex.ru^
+||bat.bing.com^
+||ads.yahoo.com^
+||gemini.yahoo.com^
+||zedo.com^
+||serving-sys.com^
+||moatads.com^
+||adsafeprotected.com^
+||doubleverify.com^
+||krxd.net^
+||bluekai.com^
+||exelator.com^
+||rlcdn.com^
+||liveramp.com^
+||tapad.com^
+||spotxchange.com^
+||teads.tv^
+||yieldmo.com^
+||sharethrough.com^
+||33across.com^
+||triplelift.com^
+||smartadserver.com^
+||contextweb.com^
+||bidswitch.net^
+||liadm.com^
+||id5-sync.com^
+||crwdcntrl.net^
+||adroll.com^
+||mathtag.com^
+||mediamath.com^
+||turn.com^
+||adform.net^
+||revcontent.com^
+||mgid.com^
+||zemanta.com^
+||imrworldwide.com^
+||chartboost.com^
+||vungle.com^
+||applovin.com^
+||unityads.unity3d.com^
+||inmobi.com^
+||anon-stats.eff.org^
+||privacytests2.org/ads^
+/ads.js$script
+/ad-banner/
+/pagead.js$script
+/track.js$script
+/beacon.js$script
+/telemetry.js$script
+/pixel.gif$image
+"#;
+
+fn compile_adblock_bytes(extra_lists: &[String]) -> (Vec<u8>, u64) {
     let mut filter_set = FilterSet::new(false);
-    filter_set.add_filter_list(BUILTIN_RULES.to_string(), ParseOptions::default());
-
-    if let Ok(entries) = fs::read_dir(&dir) {
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) == Some("txt") {
-                if let Ok(content) = fs::read_to_string(&path) {
-                    filter_set.add_filter_list(content, ParseOptions::default());
-                }
-            }
-        }
+    let mut approx_rules: u64 = 0;
+    let mut add_text = |txt: &str| {
+        approx_rules += txt.lines().filter(|l| !l.trim().is_empty() && !l.starts_with('!')).count() as u64;
+        filter_set.add_filter_list(txt.to_string(), ParseOptions::default());
+    };
+    add_text(BASELINE_ADBLOCK_RULES);
+    for list in extra_lists {
+        add_text(list);
     }
-
     let engine = Engine::new_with_filter_set(filter_set);
-    let serialized = engine.serialize();
-    let _ = fs::write(&bin_path, &serialized);
-
-    if let Ok(mut guard) = ENGINE_BYTES.write() {
-        guard.0 = guard.0.wrapping_add(1);
-        guard.1 = serialized;
-    }
+    (engine.serialize(), approx_rules)
 }
 
-fn refresh_lists_if_stale(force: bool) {
-    let dir = adblock_dir();
-    ensure_private_dir(&dir);
-    let stamp = dir.join(".last_update");
-    if !force {
-        let stale = fs::metadata(&stamp)
-            .and_then(|m| m.modified())
-            .map(|t| SystemTime::now().duration_since(t).unwrap_or_default() > Duration::from_secs(86400))
-            .unwrap_or(true);
-        if !stale {
-            return;
+fn publish_engine_bytes(bytes: Vec<u8>, rules: u64) {
+    if let Ok(mut g) = ADBLOCK_BYTES.write() {
+        g.0 = g.0.saturating_add(1).max(1);
+        g.1 = bytes;
+    }
+    ADBLOCK_RULE_COUNT.store(rules, Ordering::Relaxed);
+}
+
+fn init_adblock_engine(force_download: bool) {
+    let cfg = config_dir();
+    ensure_private_dir(&cfg);
+    let filters_dir = cfg.join("filters");
+    ensure_private_dir(&filters_dir);
+    let cache_path = cfg.join("adblock_engine.bin");
+
+    // 1. Instant warm-up from cached compiled engine.bin or baseline rules
+    if !force_download {
+        if let Ok(cached) = fs::read(&cache_path) {
+            if !cached.is_empty() {
+                let mut test_eng = Engine::new_with_filter_set_no_optimize(FilterSet::new(false));
+                if test_eng.deserialize(&cached).is_ok() {
+                    let est = fs::read_to_string(cfg.join("adblock_rules.count"))
+                        .ok()
+                        .and_then(|s| s.trim().parse::<u64>().ok())
+                        .unwrap_or(150_000);
+                    publish_engine_bytes(cached, est);
+                }
+            }
         }
+    }
+    if ADBLOCK_BYTES.read().map(|g| g.1.is_empty()).unwrap_or(true) {
+        let (bytes, rules) = compile_adblock_bytes(&[]);
+        publish_engine_bytes(bytes, rules);
     }
 
-    let lists = [
+    // 2. Fetch/refresh real EasyList + EasyPrivacy + Peter Lowe's list if stale (>24h) or missing
+    let lists: &[(&str, &str)] = &[
         ("easylist.txt", "https://easylist.to/easylist/easylist.txt"),
         ("easyprivacy.txt", "https://easylist.to/easylist/easyprivacy.txt"),
-        ("ubo_filters.txt", "https://ublockorigin.github.io/uAssets/filters/filters.txt"),
-        ("ubo_privacy.txt", "https://ublockorigin.github.io/uAssets/filters/privacy.txt"),
+        ("peterlowe.txt", "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=0"),
     ];
-    let mut updated = false;
-    for (name, url) in lists {
-        if ureq_download_text(url, &dir.join(name)) {
-            updated = true;
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let mut updated = force_download;
+    let mut loaded_texts = Vec::new();
+    for (fname, url) in lists {
+        let fpath = filters_dir.join(fname);
+        let stale = fs::metadata(&fpath)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| now.saturating_sub(d.as_secs()) > 86400)
+            .unwrap_or(true);
+        if force_download || stale {
+            if ureq_download_text(url, &fpath) {
+                updated = true;
+            }
+        }
+        if let Ok(txt) = fs::read_to_string(&fpath) {
+            if !txt.is_empty() {
+                loaded_texts.push(txt);
+            }
         }
     }
-    if updated {
-        let _ = fs::write(&stamp, b"ok");
-        let _ = fs::remove_file(dir.join("engine.bin"));
-        load_and_compile_engine();
+    if updated && !loaded_texts.is_empty() {
+        let (bytes, rules) = compile_adblock_bytes(&loaded_texts);
+        let _ = fs::write(&cache_path, &bytes);
+        let _ = fs::write(cfg.join("adblock_rules.count"), rules.to_string());
+        publish_engine_bytes(bytes, rules);
     }
 }
 
@@ -245,21 +335,15 @@ pub extern "C" fn nyx_core_init() {
     let _ = catch_unwind(|| {
         INIT_ONCE.call_once(|| {
             std::thread::spawn(|| {
-                load_and_compile_engine();
-                refresh_lists_if_stale(false);
+                init_adblock_engine(false);
+            });
+            std::thread::spawn(|| {
+                p2p_sync::auto_init_on_launch();
             });
         });
     });
 }
 
-#[no_mangle]
-pub extern "C" fn nyx_core_reload_adblock() {
-    let _ = catch_unwind(|| {
-        std::thread::spawn(|| {
-            refresh_lists_if_stale(true);
-        });
-    });
-}
 
 #[no_mangle]
 pub extern "C" fn nyx_set_flag(name_ptr: *const c_char, val: c_int) {
@@ -287,63 +371,6 @@ pub extern "C" fn nyx_get_flag(name_ptr: *const c_char) -> c_int {
     .unwrap_or(0)
 }
 
-#[no_mangle]
-pub extern "C" fn nyx_start_tor(exe_dir_ptr: *const c_char) -> c_int {
-    catch_unwind(|| {
-        let Ok(mut guard) = TOR_CHILD.lock() else {
-            return 0;
-        };
-        if let Some(ref mut ch) = *guard {
-            if matches!(ch.try_wait(), Ok(None)) {
-                return 1;
-            }
-        }
-
-        let mut candidates: Vec<PathBuf> = Vec::new();
-        if !exe_dir_ptr.is_null() {
-            let dir = unsafe { CStr::from_ptr(exe_dir_ptr) }.to_string_lossy();
-            candidates.push(PathBuf::from(dir.as_ref()).join("nyx-arti-proxy"));
-            candidates.push(PathBuf::from(dir.as_ref()).join("nyx-arti"));
-        }
-        if let Some(home) = std::env::var_os("HOME") {
-            candidates.push(PathBuf::from(&home).join("Nyx-browser/rust/nyx_arti_proxy/target/release/nyx_arti_proxy"));
-            candidates.push(PathBuf::from(&home).join("Nyx-browser/rust/arti_out/bin/arti"));
-            candidates.push(PathBuf::from(&home).join(".cargo/bin/arti"));
-        }
-        candidates.push(PathBuf::from("arti"));
-
-        let cfg = config_dir();
-        let state_dir = cfg.join("arti-state");
-        let cache_dir = cfg.join("arti-cache");
-        ensure_private_dir(&cfg);
-        ensure_private_dir(&state_dir);
-        ensure_private_dir(&cache_dir);
-
-        for bin in candidates {
-            if bin.as_os_str() != "arti" && !bin.exists() {
-                continue;
-            }
-            if let Ok(child) = Command::new(&bin)
-                .args([
-                    "proxy",
-                    "-p", "9150",
-                    "-d", "9153",
-                    "-o", &format!("storage.state_dir={:?}", state_dir),
-                    "-o", &format!("storage.cache_dir={:?}", cache_dir),
-                ])
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()
-            {
-                *guard = Some(child);
-                return 1;
-            }
-        }
-        0
-    })
-    .unwrap_or(0)
-}
 
 #[no_mangle]
 pub extern "C" fn nyx_stop_tor() {
@@ -357,89 +384,7 @@ pub extern "C" fn nyx_stop_tor() {
     });
 }
 
-fn resource_type_str(rt: c_int) -> &'static str {
-    match rt {
-        0 => "document",
-        1 => "subdocument",
-        2 => "stylesheet",
-        3 => "script",
-        4 => "image",
-        5 => "font",
-        6 => "object",
-        7 => "media",
-        13 => "xhr",
-        14 => "ping",
-        16 => "websocket",
-        _ => "other",
-    }
-}
 
-#[no_mangle]
-pub extern "C" fn nyx_adblock_check_url(
-    url_ptr: *const c_char,
-    source_ptr: *const c_char,
-    resource_type: c_int,
-    method_ptr: *const c_char,
-) -> c_int {
-    catch_unwind(AssertUnwindSafe(|| {
-        if url_ptr.is_null() {
-            return 0;
-        }
-        nyx_core_init();
-
-        let url = unsafe { CStr::from_ptr(url_ptr) }.to_string_lossy();
-        let source = if source_ptr.is_null() {
-            String::new()
-        } else {
-            unsafe { CStr::from_ptr(source_ptr) }.to_string_lossy().into_owned()
-        };
-
-        if get_flag_internal("search_ai_blocker")
-            && !source.is_empty()
-            && SEARCH_DOMAINS.iter().any(|d| source.contains(d))
-        {
-            let lower = url.to_ascii_lowercase();
-            if AI_SLOP_SEARCH_HOSTS.iter().any(|h| lower.contains(h)) {
-                return 1;
-            }
-        }
-
-        if !get_flag_internal("adblock_enabled") {
-            return 0;
-        }
-
-        let method = if method_ptr.is_null() {
-            "GET".to_string()
-        } else {
-            unsafe { CStr::from_ptr(method_ptr) }.to_string_lossy().into_owned()
-        };
-        let eff_source = if source.is_empty() { url.as_ref() } else { source.as_str() };
-        let rtype = resource_type_str(resource_type);
-
-        TLS_ENGINE.with(|cell| {
-            let mut slot = cell.borrow_mut();
-            if let Ok(guard) = ENGINE_BYTES.try_read() {
-                if guard.0 != 0 && slot.0 != guard.0 && !guard.1.is_empty() {
-                    let mut eng = Engine::default();
-                    if eng.deserialize(&guard.1).is_ok() {
-                        slot.1 = Some(eng);
-                        slot.0 = guard.0;
-                    }
-                }
-            }
-            if let Some(ref engine) = slot.1 {
-                if let Ok(req) = Request::new(url.as_ref(), eff_source, rtype, &method) {
-                    let res = engine.check_network_request(&req);
-                    if res.filter.is_some() && res.exception.is_none() {
-                        return 1;
-                    }
-                }
-            }
-            0
-        })
-    }))
-    .unwrap_or(0)
-}
 
 #[no_mangle]
 pub extern "C" fn nyx_strip_tracking_params(url_ptr: *const c_char) -> *mut c_char {
@@ -459,6 +404,23 @@ pub extern "C" fn nyx_strip_tracking_params(url_ptr: *const c_char) -> *mut c_ch
             .query_pairs()
             .map(|(k, v)| (k.into_owned(), v.into_owned()))
             .collect();
+
+        if let Some(host) = parsed.host_str() {
+            if host == "googlevideo.com" || host.ends_with(".googlevideo.com") {
+                return std::ptr::null_mut();
+            }
+        }
+        if parsed.path().to_ascii_lowercase().contains("/videoplayback") {
+            return std::ptr::null_mut();
+        }
+        if orig.iter().any(|(k, _)| {
+            matches!(
+                k.to_ascii_lowercase().as_str(),
+                "sparams" | "sig" | "lsig" | "signature" | "x-amz-signature" | "x-goog-signature"
+            )
+        }) {
+            return std::ptr::null_mut();
+        }
         let kept: Vec<(String, String)> = orig
             .iter()
             .filter(|(k, _)| {
@@ -544,6 +506,7 @@ pub extern "C" fn nyx_kdbx_save_entry(
         }
 
         let Ok(mut out_file) = File::create(&path) else { return 0; };
+        #[cfg(unix)]
         let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o600));
         let save_key = DatabaseKey::new().with_password(&master_pass);
         if db.save(&mut out_file, save_key).is_ok() { 1 } else { 0 }
@@ -757,12 +720,12 @@ pub extern "C" fn nyx_playlist_delete(id_ptr: *const c_char) -> c_int {
 
 
 // ==============================================================================
-// Tor Circuit Status, Refresh & Exit Country Control (127.0.0.1:9151)
+// Tor Circuit Status, Refresh & Exit Country Control (127.0.0.1:19151)
 // ==============================================================================
 fn tor_ctrl_request(path: &str) -> String {
-    let url = format!("http://127.0.0.1:9151{path}");
+    let url = format!("http://127.0.0.1:19151{path}");
     let Ok(resp) = ureq_agent().get(&url).call() else {
-        return r#"{"ready":false,"progress":0,"exit_country":"auto","circuit_epoch":0,"exit_ip":"Tor Off","hops":["Enable Tor in Private Mode to build a circuit"]}"#.to_string();
+        return r#"{"ready":false,"progress":0,"exit_country":"auto","circuit_epoch":0,"exit_ip":"Connecting...","hops":["This Browser","Entry Guard","Middle Relay","Exit Node"]}"#.to_string();
     };
     let mut body = String::new();
     let _ = resp.into_body().into_reader().take(65536).read_to_string(&mut body);
@@ -777,7 +740,7 @@ pub extern "C" fn nyx_tor_control(action_ptr: *const c_char, arg_ptr: *const c_c
         let path = match action {
             "refresh" => "/refresh?probe=1".to_string(),
             "probe" => "/status?probe=1".to_string(),
-            "exit" => format!("/exit?country={}", if arg.is_empty() { "auto" } else { arg }),
+            "exit" => format!("/exit?country={}&probe=1", if arg.is_empty() { "auto" } else { arg }),
             _ => "/status".to_string(),
         };
         let json = tor_ctrl_request(&path);
@@ -943,6 +906,7 @@ pub extern "C" fn nyx_strip_file_metadata(path_ptr: *const c_char) -> *mut c_cha
             };
             if let Some(clean_bytes) = cleaned {
                 if fs::write(&out_path, clean_bytes).is_ok() {
+                    #[cfg(unix)]
                     let _ = fs::set_permissions(&out_path, fs::Permissions::from_mode(0o600));
                     return CString::new(out_path.to_string_lossy().as_ref()).map(|c| c.into_raw()).unwrap_or(std::ptr::null_mut());
                 }
@@ -963,10 +927,302 @@ pub extern "C" fn nyx_strip_file_metadata(path_ptr: *const c_char) -> *mut c_cha
             .unwrap_or(false);
 
         if ok && out_path.exists() {
+            #[cfg(unix)]
             let _ = fs::set_permissions(&out_path, fs::Permissions::from_mode(0o600));
             return CString::new(out_path.to_string_lossy().as_ref()).map(|c| c.into_raw()).unwrap_or(std::ptr::null_mut());
         }
         std::ptr::null_mut()
     }))
     .unwrap_or(std::ptr::null_mut())
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_start_tor(exe_dir_ptr: *const c_char) -> c_int {
+    catch_unwind(|| {
+        if std::net::TcpStream::connect_timeout(
+            &"127.0.0.1:19151".parse().unwrap(),
+            Duration::from_millis(120),
+        ).is_ok() {
+            return 1;
+        }
+
+        let Ok(mut guard) = TOR_CHILD.lock() else {
+            return 0;
+        };
+        if let Some(ref mut ch) = *guard {
+            if matches!(ch.try_wait(), Ok(None)) {
+                return 1;
+            }
+        }
+
+        #[cfg(unix)]
+        let _ = std::process::Command::new("pkill").args(["-f", "nyx-arti-proxy"]).status();
+        #[cfg(windows)]
+        let _ = std::process::Command::new("taskkill").args(["/F", "/IM", "nyx-arti-proxy.exe"]).status();
+
+        let mut candidates: Vec<PathBuf> = Vec::new();
+        if !exe_dir_ptr.is_null() {
+            let dir = unsafe { CStr::from_ptr(exe_dir_ptr) }.to_string_lossy();
+            #[cfg(windows)]
+            candidates.push(PathBuf::from(dir.as_ref()).join("nyx-arti-proxy.exe"));
+            candidates.push(PathBuf::from(dir.as_ref()).join("nyx-arti-proxy"));
+            candidates.push(PathBuf::from(dir.as_ref()).join("nyx-arti"));
+        }
+        if let Some(home) = std::env::var_os("HOME") {
+            candidates.push(PathBuf::from(&home).join("Nyx-browser/rust/nyx_arti_proxy/target/release/nyx_arti_proxy"));
+        }
+
+        let cfg = config_dir();
+        let state_dir = cfg.join("arti-state");
+        let cache_dir = cfg.join("arti-cache");
+        ensure_private_dir(&cfg);
+        ensure_private_dir(&state_dir);
+        ensure_private_dir(&cache_dir);
+
+        for bin in candidates {
+            if !bin.exists() {
+                continue;
+            }
+            if let Ok(child) = Command::new(&bin)
+                .args([
+                    "proxy",
+                    "-p", "19150",
+                    "-d", "9153",
+                    "-o", &format!("storage.state_dir={:?}", state_dir),
+                    "-o", &format!("storage.cache_dir={:?}", cache_dir),
+                ])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+            {
+                *guard = Some(child);
+                for _ in 0..25 {
+                    if std::net::TcpStream::connect_timeout(
+                        &"127.0.0.1:19151".parse().unwrap(),
+                        Duration::from_millis(80),
+                    ).is_ok() {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(80));
+                }
+                return 1;
+            }
+        }
+        0
+    })
+    .unwrap_or(0)
+}
+
+
+#[no_mangle]
+pub extern "C" fn nyx_core_reload_adblock() -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        std::thread::spawn(|| {
+            init_adblock_engine(true);
+        });
+        1
+    }))
+    .unwrap_or(0)
+}
+
+fn map_resource_type(rt: c_int) -> &'static str {
+    // Chromium network::mojom::RequestDestination enum mapping
+    match rt {
+        1 => "audio",
+        2 => "document",
+        3 => "object",
+        4 => "font",
+        5 => "sub_frame",
+        6 => "image",
+        9 => "script",
+        11 => "stylesheet",
+        15 => "video",
+        16 | 17 | 18 | 19 => "script",
+        20 => "ping",
+        23 => "xmlhttprequest",
+        _ => "other",
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_adblock_check_url(
+    url_ptr: *const c_char,
+    source_ptr: *const c_char,
+    resource_type: c_int,
+    method_ptr: *const c_char,
+) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if !get_flag_internal("adblock_enabled") || url_ptr.is_null() {
+            return 0;
+        }
+        let url = unsafe { CStr::from_ptr(url_ptr) }.to_str().unwrap_or("");
+        if url.is_empty()
+            || url.starts_with("chrome://")
+            || url.starts_with("chrome-extension://")
+            || url.contains("127.0.0.1")
+            || url.contains("localhost")
+            || url.contains("faresfares.org")
+        {
+            return 0;
+        }
+        let source = if source_ptr.is_null() {
+            ""
+        } else {
+            unsafe { CStr::from_ptr(source_ptr) }.to_str().unwrap_or("")
+        };
+        let method = if method_ptr.is_null() {
+            "GET"
+        } else {
+            unsafe { CStr::from_ptr(method_ptr) }.to_str().unwrap_or("GET")
+        };
+
+        let Ok(guard) = ADBLOCK_BYTES.try_read() else {
+            return 0;
+        };
+        if guard.1.is_empty() {
+            return 0;
+        }
+        let shared_epoch = guard.0;
+        let blocked = LOCAL_ADBLOCK.with(|cell| {
+            let mut slot = cell.borrow_mut();
+            let needs_reload = slot.as_ref().map(|(e, _)| *e != shared_epoch).unwrap_or(true);
+            if needs_reload {
+                let mut eng = Engine::new_with_filter_set_no_optimize(FilterSet::new(false));
+                if eng.deserialize(&guard.1).is_ok() {
+                    *slot = Some((shared_epoch, eng));
+                }
+            }
+            if let Some((_, ref eng)) = *slot {
+                let rtype = map_resource_type(resource_type);
+                if let Ok(req) = Request::new(url, source, rtype, method) {
+                    let res = eng.check_network_request(&req);
+                    return res.filter.is_some() && res.exception.is_none();
+                }
+            }
+            false
+        });
+        drop(guard);
+
+        if blocked {
+            BLOCKED_COUNTER.fetch_add(1, Ordering::Relaxed);
+            if let Ok(mut rec) = RECENT_BLOCKED.try_lock() {
+                if rec.len() >= 15 {
+                    rec.remove(0);
+                }
+                rec.push(url.chars().take(120).collect());
+            }
+            return 1;
+        }
+        0
+    }))
+    .unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_get_blocked_count() -> u64 {
+    BLOCKED_COUNTER.load(Ordering::Relaxed)
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_adblock_stats_json() -> *mut c_char {
+    catch_unwind(AssertUnwindSafe(|| {
+        let count = BLOCKED_COUNTER.load(Ordering::Relaxed);
+        let rules = ADBLOCK_RULE_COUNT.load(Ordering::Relaxed);
+        let ready = !ADBLOCK_BYTES.read().map(|g| g.1.is_empty()).unwrap_or(true);
+        let enabled = get_flag_internal("adblock_enabled");
+        let recent = RECENT_BLOCKED.lock().map(|g| g.clone()).unwrap_or_default();
+        let json = serde_json::json!({
+            "ready": ready,
+            "enabled": enabled,
+            "rules": rules,
+            "blocked": count,
+            "recent": recent,
+        })
+        .to_string();
+        CString::new(json).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
+    }))
+    .unwrap_or(std::ptr::null_mut())
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_sync_generate_code() -> *mut c_char {
+    catch_unwind(AssertUnwindSafe(|| {
+        let code = p2p_sync::generate_sync_code();
+        CString::new(code).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
+    }))
+    .unwrap_or(std::ptr::null_mut())
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_sync_pair(code_ptr: *const c_char) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if code_ptr.is_null() {
+            return 0;
+        }
+        let code = unsafe { CStr::from_ptr(code_ptr) }.to_str().unwrap_or("");
+        if p2p_sync::pair_and_sync(code).is_ok() { 1 } else { 0 }
+    }))
+    .unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_sync_push_json(json_ptr: *const c_char) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if json_ptr.is_null() {
+            return 0;
+        }
+        let s = unsafe { CStr::from_ptr(json_ptr) }.to_str().unwrap_or("");
+        if p2p_sync::push_local_payload(s) { 1 } else { 0 }
+    }))
+    .unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_sync_status_json() -> *mut c_char {
+    catch_unwind(AssertUnwindSafe(|| {
+        let json = p2p_sync::status_json();
+        CString::new(json).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
+    }))
+    .unwrap_or(std::ptr::null_mut())
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_sync_set_categories(json_ptr: *const c_char) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if json_ptr.is_null() {
+            return 0;
+        }
+        let s = unsafe { CStr::from_ptr(json_ptr) }.to_str().unwrap_or("");
+        if p2p_sync::set_categories(s) { 1 } else { 0 }
+    }))
+    .unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_sync_leave() -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if p2p_sync::leave_chain() { 1 } else { 0 }
+    }))
+    .unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_sync_delete() -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if p2p_sync::delete_chain() { 1 } else { 0 }
+    }))
+    .unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "C" fn nyx_sync_remove_peer(peer_ptr: *const c_char) -> c_int {
+    catch_unwind(AssertUnwindSafe(|| {
+        if peer_ptr.is_null() {
+            return 0;
+        }
+        let pid = unsafe { CStr::from_ptr(peer_ptr) }.to_str().unwrap_or("");
+        if p2p_sync::remove_peer(pid) { 1 } else { 0 }
+    }))
+    .unwrap_or(0)
 }

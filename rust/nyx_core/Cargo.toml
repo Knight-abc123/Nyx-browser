@@ -1,15 +1,20 @@
 [package]
 name = "nyx_core"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 
 [lib]
 crate-type = ["cdylib"]
 
 [dependencies]
-adblock = "0.13"
 url = "2"
 keepass = { version = "0.18", features = ["save_kdbx4"] }
 ureq = "3"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+adblock = "0.13.7"
+iroh = "1.7"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "io-util"] }
+chacha20poly1305 = "0.10"
+getrandom = "0.4"
+hex = "0.4"

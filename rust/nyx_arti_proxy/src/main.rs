@@ -1,3 +1,4 @@
+use tor_rtcompat::PreferredRuntime;
 use arti_client::config::TorClientConfigBuilder;
 use arti_client::{CountryCode, DataStream, StreamPrefs, TorClient};
 use serde::Serialize;
@@ -48,8 +49,10 @@ impl<S: futures::io::AsyncWrite + Unpin> AsyncWrite for FutCompat<S> {
 }
 
 struct SharedTorState {
-    base_client: Arc<TorClient<arti_client::PreferredRuntime>>,
-    active_client: RwLock<Arc<TorClient<arti_client::PreferredRuntime>>>,
+    domain_clients: RwLock<std::collections::HashMap<String, Arc<TorClient<PreferredRuntime>>>>,
+    epoch_tx: tokio::sync::watch::Sender<u64>,
+    base_client: Arc<TorClient<PreferredRuntime>>,
+    active_client: RwLock<Arc<TorClient<PreferredRuntime>>>,
     exit_country: RwLock<Option<String>>,
     circuit_epoch: AtomicU64,
     last_exit_ip: RwLock<String>,
@@ -68,11 +71,13 @@ struct StatusResponse {
 fn state_dirs() -> (PathBuf, PathBuf) {
     let base = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
+        .or_else(|| std::env::var_os("APPDATA").map(PathBuf::from))
+        .or_else(|| std::env::var_os("LOCALAPPDATA").map(PathBuf::from))
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-        .unwrap_or_else(|| PathBuf::from("/tmp"))
+        .unwrap_or_else(std::env::temp_dir)
         .join("nyx-browser");
-    let state = base.join("arti-state");
-    let cache = base.join("arti-cache");
+    let state = base.join("arti-state-nyx");
+    let cache = base.join("arti-cache-nyx");
     let _ = std::fs::create_dir_all(&state);
     let _ = std::fs::create_dir_all(&cache);
     #[cfg(unix)]
@@ -103,7 +108,23 @@ async fn handle_socks(mut sock: TcpStream, state: Arc<SharedTorState>) {
         return;
     }
     let mut methods = vec![0u8; hdr[1] as usize];
-    if sock.read_exact(&mut methods).await.is_err() || sock.write_all(&[0x05, 0x00]).await.is_err() {
+    if sock.read_exact(&mut methods).await.is_err() {
+        return;
+    }
+    let mut isolation_user = String::new();
+    if methods.contains(&0x02) {
+        if sock.write_all(&[0x05, 0x02]).await.is_err() { return; }
+        let mut ver_ulen = [0u8; 2];
+        if sock.read_exact(&mut ver_ulen).await.is_err() || ver_ulen[0] != 0x01 { return; }
+        let mut ubuf = vec![0u8; ver_ulen[1] as usize];
+        if sock.read_exact(&mut ubuf).await.is_err() { return; }
+        let mut plen = [0u8; 1];
+        if sock.read_exact(&mut plen).await.is_err() { return; }
+        let mut pbuf = vec![0u8; plen[0] as usize];
+        if sock.read_exact(&mut pbuf).await.is_err() { return; }
+        isolation_user = String::from_utf8_lossy(&ubuf).into_owned();
+        if sock.write_all(&[0x01, 0x00]).await.is_err() { return; }
+    } else if sock.write_all(&[0x05, 0x00]).await.is_err() {
         return;
     }
 
@@ -146,19 +167,52 @@ async fn handle_socks(mut sock: TcpStream, state: Arc<SharedTorState>) {
     }
     let port = u16::from_be_bytes(port_bytes);
 
-    let client = match state.active_client.read() {
-        Ok(g) => Arc::clone(&g),
-        Err(_) => return,
+    // Wait up to 15s for initial arti bootstrap before failing early requests
+    for _ in 0..75 {
+        if state.base_client.bootstrap_status().ready_for_traffic() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    }
+
+    // Tor Browser Stream Isolation: isolate circuit per first-party site (or destination host fallback)
+    let iso_key = if !isolation_user.is_empty() {
+        isolation_user
+    } else {
+        host.split(':').next().unwrap_or(&host).to_lowercase()
+    };
+    let client = {
+        let mut dm = state.domain_clients.write().unwrap_or_else(|e| e.into_inner());
+        dm.entry(iso_key).or_insert_with(|| state.base_client.isolated_client()).clone()
     };
     let prefs = current_prefs(&state);
+    let had_country = state.exit_country.read().ok().and_then(|g| g.clone()).is_some();
 
-    match client.connect_with_prefs((host.as_str(), port), &prefs).await {
+    let mut stream_res = client.connect_with_prefs((host.as_str(), port), &prefs).await;
+    // If a strict exit country (e.g. JP) has no reachable exit for this target,
+    // fail over strictly within Tor (Auto exit) instead of deadlocking search.
+    if stream_res.is_err() && had_country {
+        let fallback_prefs = StreamPrefs::new();
+        if let Ok(s) = state.base_client.connect_with_prefs((host.as_str(), port), &fallback_prefs).await {
+            if let Ok(mut g) = state.exit_country.write() {
+                *g = None;
+            }
+            stream_res = Ok(s);
+        }
+    }
+
+    match stream_res {
         Ok(stream) => {
             if sock.write_all(&[0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0]).await.is_err() {
                 return;
             }
             let mut tor_compat = FutCompat(stream);
-            let _ = tokio::io::copy_bidirectional(&mut sock, &mut tor_compat).await;
+            let mut epoch_rx = state.epoch_tx.subscribe();
+            let _ = epoch_rx.borrow_and_update();
+            tokio::select! {
+                _ = tokio::io::copy_bidirectional(&mut sock, &mut tor_compat) => {}
+                _ = epoch_rx.changed() => {}
+            }
         }
         Err(_) => {
             let _ = sock.write_all(&[0x05, 0x04, 0x00, 0x01, 0, 0, 0, 0, 0, 0]).await;
@@ -231,23 +285,27 @@ async fn handle_control(mut sock: TcpStream, state: Arc<SharedTorState>) {
     let path = req.lines().next().unwrap_or("").split_whitespace().nth(1).unwrap_or("/status");
 
     if path.starts_with("/refresh") {
-        let fresh = Arc::new(state.base_client.isolated_client());
+        let fresh = state.base_client.isolated_client();
         if let Ok(mut g) = state.active_client.write() { *g = fresh; }
-        state.circuit_epoch.fetch_add(1, Ordering::Relaxed);
+        let next_ep = state.circuit_epoch.fetch_add(1, Ordering::Relaxed) + 1;
+        let _ = state.epoch_tx.send(next_ep);
         if let Ok(mut g) = state.last_exit_ip.write() { *g = "Refreshing...".to_string(); }
-        if path.contains("probe=1") { let _ = probe_exit_ip_over_tor(&state).await; }
+        if path.contains("probe=1") { let _ = tokio::time::timeout(std::time::Duration::from_secs(8), probe_exit_ip_over_tor(&state)).await; }
     } else if let Some(rest) = path.strip_prefix("/exit?country=") {
-        let code = rest.trim().to_ascii_uppercase();
+        let raw_code = rest.split('&').next().unwrap_or("").trim().to_ascii_uppercase();
+        let valid_cc = raw_code.len() == 2
+            && raw_code.chars().all(|c| c.is_ascii_alphabetic())
+            && raw_code.parse::<CountryCode>().is_ok();
         if let Ok(mut g) = state.exit_country.write() {
-            *g = if code == "AUTO" || code.is_empty() { None } else { Some(code) };
+            *g = if raw_code == "AUTO" || raw_code.is_empty() || !valid_cc { None } else { Some(raw_code) };
         }
-        let fresh = Arc::new(state.base_client.isolated_client());
+        let fresh = state.base_client.isolated_client();
         if let Ok(mut g) = state.active_client.write() { *g = fresh; }
-        state.circuit_epoch.fetch_add(1, Ordering::Relaxed);
-        if let Ok(mut g) = state.last_exit_ip.write() { *g = "Pending new exit...".to_string(); }
-    } else if path.contains("probe=1") {
-        let _ = probe_exit_ip_over_tor(&state).await;
-    }
+        let next_ep = state.circuit_epoch.fetch_add(1, Ordering::Relaxed) + 1;
+        let _ = state.epoch_tx.send(next_ep);
+        if let Ok(mut g) = state.last_exit_ip.write() { *g = "Probing new exit...".to_string(); }
+        if path.contains("probe=1") { let _ = tokio::time::timeout(std::time::Duration::from_secs(8), probe_exit_ip_over_tor(&state)).await; }
+    } else if path.contains("probe=1") { let _ = tokio::time::timeout(std::time::Duration::from_secs(8), probe_exit_ip_over_tor(&state)).await; }
 
     let json = build_status_json(&state);
     let http = format!(
@@ -268,14 +326,17 @@ async fn main() {
         .config(cfg)
         .create_unbootstrapped()
         .expect("tor client");
-    let client: Arc<TorClient<arti_client::PreferredRuntime>> = Arc::new(raw_client);
+    let client: Arc<TorClient<PreferredRuntime>> = raw_client;
 
     let boot_client = Arc::clone(&client);
     tokio::spawn(async move {
         let _ = boot_client.bootstrap().await;
     });
 
+    let (epoch_tx, _epoch_rx) = tokio::sync::watch::channel(1u64);
     let state = Arc::new(SharedTorState {
+        epoch_tx,
+        domain_clients: RwLock::new(std::collections::HashMap::new()),
         base_client: Arc::clone(&client),
         active_client: RwLock::new(client),
         exit_country: RwLock::new(None),
@@ -283,8 +344,16 @@ async fn main() {
         last_exit_ip: RwLock::new("Not probed".to_string()),
     });
 
-    let socks_listener = TcpListener::bind("127.0.0.1:9150").await.expect("bind 127.0.0.1:9150");
-    let ctrl_listener = TcpListener::bind("127.0.0.1:9151").await.expect("bind 127.0.0.1:9151");
+    let mut socks_port: u16 = 19150;
+    let args: Vec<String> = std::env::args().collect();
+    for w in args.windows(2) {
+        if w[0] == "-p" {
+            if let Ok(p) = w[1].parse::<u16>() { socks_port = p; }
+        }
+    }
+    let socks_addr = format!("127.0.0.1:{}", socks_port);
+    let socks_listener = TcpListener::bind(&socks_addr).await.expect("bind socks port");
+    let ctrl_listener = TcpListener::bind("127.0.0.1:19151").await.expect("bind 127.0.0.1:19151");
 
     let ctrl_state = Arc::clone(&state);
     tokio::spawn(async move {

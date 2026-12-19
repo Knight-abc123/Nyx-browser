@@ -1,0 +1,29 @@
+name: Nyx Dev Package Update Feed
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check-updates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate docs/updates.json
+        run: python3 scripts/check_nyx_updates.py
+      - name: Commit updated feed if changed
+        run: |
+          if ! git diff --quiet docs/updates.json; then
+            git config user.name "nyx-dev-bot"
+            git config user.email "bot@nyx-browser.local"
+            git add docs/updates.json
+            git commit -m "chore(dev): refresh package update feed"
+            git push
+          fi

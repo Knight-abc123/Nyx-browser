@@ -1,0 +1,73 @@
+name: Build Windows Installer (.exe)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+env:
+  CHROMIUM_VER: "159.0.8154.58"
+
+jobs:
+  windows-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Nyx
+        uses: actions/checkout@v4
+
+      - name: Install Rust MSVC + NSIS + ImageMagick
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal
+          choco install -y nsis imagemagick --no-progress
+
+      - name: Build nyx_core.dll & nyx_arti_proxy.exe
+        shell: pwsh
+        run: |
+          cargo build --release --manifest-path rust/nyx_core/Cargo.toml
+          cargo build --release --manifest-path rust/nyx_arti_proxy/Cargo.toml
+
+      - name: Download matching ungoogled-chromium-windows archive
+        shell: pwsh
+        run: |
+          $rel = Invoke-RestMethod "https://api.github.com/repos/ungoogled-software/ungoogled-chromium-windows/releases/latest"
+          $asset = $rel.assets | Where-Object { $_.name -match "windows_x64\.zip$" } | Select-Object -First 1
+          if (-not $asset) { throw "No windows_x64.zip asset found in ungoogled-chromium-windows latest release" }
+          Write-Host "Downloading $($asset.name)..."
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile uc-win.zip
+          Expand-Archive -Path uc-win.zip -DestinationPath uc-win
+          $inner = Get-ChildItem -Path uc-win -Directory | Select-Object -First 1
+          New-Item -ItemType Directory -Force -Path packaging/windows/stage | Out-Null
+          Copy-Item -Recurse -Force "$($inner.FullName)\*" packaging/windows/stage\
+
+      - name: Download Brave Shields Full Engine (MV2 Plus) & stage Nyx assets
+        shell: pwsh
+        run: |
+          Copy-Item -Force rust/nyx_core/target/release/nyx_core.dll packaging/windows/stage\
+          Copy-Item -Force rust/nyx_arti_proxy/target/release/nyx_arti_proxy.exe packaging/windows/stage\
+          magick ui/icon/dark/product_logo_256.png -define icon:auto-resize=256,128,64,48,32,16 packaging/windows/stage\nyx.ico
+
+          New-Item -ItemType Directory -Force -Path packaging/windows/stage/extensions/brave_shields | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/ksa402/brave-shields-full-engine/releases/latest/download/shields-plus-chromium-mv2.zip" -OutFile bs.zip
+          Expand-Archive -Path bs.zip -DestinationPath packaging/windows/stage/extensions/brave_shields -Force
+
+          @"
+          @echo off
+          set TZ=UTC
+          start "" "%~dp0chrome.exe" --disable-features=ExtensionManifestV2Disabled,ExtensionManifestV2Unsupported --load-extension="%~dp0extensions\brave_shields" --ignore-gpu-blocklist %*
+          "@ | Set-Content -Path packaging/windows/stage\nyx-launcher.bat -Encoding ASCII
+
+      - name: Build NSIS Installer (.exe)
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\NSIS\makensis.exe" packaging/windows/nyx-installer.nsi
+
+      - name: Upload Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nyx-browser-windows-x64
+          path: packaging/windows/Nyx-Setup-*.exe

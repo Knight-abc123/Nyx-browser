@@ -6,3 +6,16 @@ rust/arti_out/
 *.tar.xz
 *.apk
 __pycache__/
+dist/
+build-rpm/
+out/
+nohup.out
+*.kdbx
+*.key
+*.pem
+.brave_shields_key.json
+arti-state*
+packaging/windows/stage/
+*.exe
+*.rpm
+*.zip
