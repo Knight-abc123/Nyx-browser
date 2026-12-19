@@ -25,6 +25,13 @@ jobs:
           rustup toolchain install stable --profile minimal
           choco install -y nsis imagemagick --no-progress
 
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            rust/nyx_core
+            rust/nyx_arti_proxy
+
       - name: Build nyx_core.dll & nyx_arti_proxy.exe
         shell: pwsh
         run: |
