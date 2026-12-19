@@ -1,5 +1,8 @@
 # Nyx Browser
 
+> [!WARNING]
+> Nyx browser is not audited. Please rely on the official Tor browser for sensitive work until it is. Thank you.
+
 **Nyx** is an activist-grade, Big-Tech-free privacy and security fork of `ungoogled-chromium` (`159` on Linux/Windows, `158` on Android), designed to combine **Vanadium**-grade exploit hardening, **Tor Browser**-grade isolation and anti-fingerprinting, and **Brave**-grade daily usability — with zero Google services, zero telemetry, and encrypted peer-to-peer sync.
 
 Licensed under **`GPL-2.0-only`** (see [`LICENSE`](LICENSE) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)).
