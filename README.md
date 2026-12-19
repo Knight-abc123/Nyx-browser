@@ -51,7 +51,7 @@ Nyx stands on the shoulders of the open-source privacy, security, and Chromium c
 - **[ungoogled-chromium](https://github.com/ungoogled-software/ungoogled-chromium)** (`ungoogled-chromium-portablelinux`, `ungoogled-chromium-windows`, `ungoogled-chromium-android`) — BSD-3-Clause. Provides the de-Googled Chromium base, domain substitution, and telemetry removal.
 - **[Vanadium](https://github.com/GrapheneOS/Vanadium)** (GrapheneOS) — BSD-3-Clause / MIT. Inspiration for exploit hardening, per-site JIT controls, and strict renderer/permission isolation.
 - **[Tor Browser](https://www.torproject.org/) & [Arti](https://gitlab.torproject.org/tpo/core/arti)** (The Tor Project) — BSD-3-Clause / MIT / Apache-2.0. Inspiration for Incognito-only Tor circuit UX, exit-node country switching, and cross-site isolation baselines, powered by Arti (`arti-client`).
-- **[Brave Browser](https://github.com/brave/brave-browser)** (`brave-core`) — MPL-2.0. Inspiration for daily UX smoothness, vertical tabs, farbling concepts, media playback ergonomics, UnifiedPush, and Material You integration.
+- **[Brave Browser](https://github.com/brave/brave-browser)** (`brave-core`) — MPL-2.0. Inspiration for daily UX smoothness, vertical tabs, farbling concepts, media playback ergonomics.
 - **[LibreWolf](https://librewolf.net/)** — MPL-2.0. Inspiration for out-of-the-box privacy defaults (3rd-party cookie blocking, WebRTC IP-leak protection, disabled prefetching/hyperlinks auditing).
 
 ### Bundled / Optional Extensions (Loaded Out-of-Process)
